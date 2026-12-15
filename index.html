@@ -164,6 +164,33 @@ table.tbl td.name{font-weight:800; white-space:normal;}
 .codebox .btn{position:absolute; right:8px; top:8px;}
 .gate{display:none;}
 .gate.show{display:block;}
+/* 근무 집계 (정규·잔업·특근) */
+.aggmain{background:linear-gradient(135deg,#1f3b73,#2c55a0 62%,#356bc4); color:#fff; border-radius:16px; padding:14px 12px; text-align:center; margin-top:12px; box-shadow:0 8px 20px rgba(31,59,115,.18);}
+.aggmain b{display:block; font-size:30px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.12;}
+.aggmain span{font-size:11.5px; font-weight:800; opacity:.85; letter-spacing:.04em;}
+.stats.agg3{grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px;}
+.stats.agg3 .stat{padding:9px 4px; border-radius:12px;}
+.stats.agg3 .stat b{font-size:18px;}
+.stats.agg3 .stat span{font-size:11px; letter-spacing:-.01em;}
+.stats.agg3 .stat.hi{background:#eef2ff; border-color:#c7d2fe;}
+.stats.agg3 .stat.hi b{color:#3730a3;}
+.stats.agg3 .stat.pk{background:#fdf2f8; border-color:#fbcfe8;}
+.stats.agg3 .stat.pk b{color:#9d174d;}
+.tag.ot{background:#e0e7ff; color:#3730a3;}
+.tag.hol{background:#fce7f3; color:#9d174d;}
+.tag.wd{background:#f1f5f9; color:#475569;}
+table.tbl.compact th{font-size:10.5px; padding:8px 5px; letter-spacing:-.01em;}
+table.tbl.compact td{font-size:12.5px; padding:8px 5px;}
+table.tbl.compact td.name{font-size:13px; font-weight:800;}
+.ework{border-bottom:1px solid #eef2f7; padding:10px 0;}
+.ework:last-child{border-bottom:0;}
+.ework .eh{display:flex; align-items:center; gap:5px; flex-wrap:wrap;}
+.ework .eh b{font-size:15px; font-weight:800;}
+.ework .eh .tot{margin-left:auto; font-size:12.5px; font-weight:800; color:var(--navy); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.ework .es{display:flex; align-items:center; gap:5px; font-size:12px; font-weight:700; margin-top:5px; flex-wrap:wrap; color:var(--muted);}
+.ework .es .seg{font-variant-numeric:tabular-nums; background:#f8fafc; border:1px solid #eef2f7; border-radius:8px; padding:2px 7px; color:#334155;}
+.ework .es button.seg{border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; font-weight:800; font-size:11.5px; cursor:pointer;}
+.daygroup > h3 span.dn{font-size:11px; font-weight:800; color:#9d174d; background:#fce7f3; padding:2px 7px; border-radius:999px; margin-left:4px;}
 @media(min-width:720px){
   .stats{grid-template-columns:repeat(3,1fr);}
   .modal-actions{flex-direction:row;}
@@ -232,18 +259,21 @@ table.tbl td.name{font-weight:800; white-space:normal;}
     <div class="card">
       <h2>기간</h2>
       <label class="field"><span>월 선택</span><input type="month" id="logMonth"></label>
-      <div class="stats">
-        <div class="stat"><b id="sumHours">0h</b><span>총 근무시간</span></div>
-        <div class="stat"><b id="sumDays">0</b><span>출근 인원·일</span></div>
-        <div class="stat"><b id="sumAvg">0h</b><span>1인 평균</span></div>
+      <div class="aggmain"><b id="sumHours">0h</b><span>총 근무</span></div>
+      <div class="stats agg3">
+        <div class="stat"><b id="sumRegular">0h</b><span>정규</span></div>
+        <div class="stat hi"><b id="sumOvertime">0h</b><span>잔업</span></div>
+        <div class="stat pk"><b id="sumHoliday">0h</b><span>특근</span></div>
       </div>
+      <p class="hint" style="margin-top:10px">출근 인원·일 <b id="sumDays">0</b> · 1인 평균 <b id="sumAvg">0h</b></p>
+      <p class="hint" id="cutNote" style="margin-top:2px">-</p>
     </div>
 
     <div class="card">
       <h2>직원별 근무 요약</h2>
-      <div class="tblwrap"><table class="tbl" id="monthTable">
-        <thead><tr><th>이름</th><th>출근일수</th><th>총 근무</th><th>평균</th><th>미퇴근</th></tr></thead>
-        <tbody><tr><td colspan="5" class="empty">기록이 없습니다.</td></tr></tbody>
+      <div class="tblwrap"><table class="tbl compact" id="monthTable">
+        <thead><tr><th>이름</th><th>출근일수</th><th>총 근무</th><th>정규</th><th>잔업</th><th>특근</th><th>미퇴근</th></tr></thead>
+        <tbody><tr><td colspan="7" class="empty">기록이 없습니다.</td></tr></tbody>
       </table></div>
     </div>
 
@@ -258,7 +288,8 @@ table.tbl td.name{font-weight:800; white-space:normal;}
         <button class="btn primary" id="csvMonth">이번 달 CSV</button>
         <button class="btn" id="csvAll">전체 CSV</button>
       </div>
-      <p class="hint">엑셀에서 바로 열리는 UTF-8 CSV로 내려받습니다.</p>
+      <button class="btn green block" id="csvWork" style="margin-top:8px">이번 달 근무집계 CSV (정규·잔업·특근)</button>
+      <p class="hint">엑셀에서 바로 열리는 UTF-8 CSV로 내려받습니다. 근무집계 CSV는 직원·날짜별로 정규·잔업·특근 시간을 나누어 담습니다.</p>
       <button class="btn block" id="addManualBtn" style="margin-top:10px">기록 직접 추가 (시간 수정용)</button>
     </div>
   </section>
@@ -278,7 +309,9 @@ table.tbl td.name{font-weight:800; white-space:normal;}
     <div class="card">
       <h2>기록 설정</h2>
       <label class="field"><span>회사명 (상단 표시)</span><input type="text" id="setCompany" autocomplete="off"></label>
-      <label class="field"><span>출근 기준시각 (이후 기록은 '지각' 표시)</span><input type="time" id="setWorkStart"></label>
+      <label class="field"><span>정규 출근 시각 (이후 기록은 '지각' 표시)</span><input type="time" id="setWorkStart"></label>
+      <label class="field"><span>정규 퇴근 시각 (이후 근무는 '잔업')</span><input type="time" id="setWorkEnd"></label>
+      <p class="hint" id="cutNoteAdmin">-</p>
       <div class="row" style="margin-top:4px">
         <button class="btn" id="setSound">효과음: 켜짐</button>
         <button class="btn" id="setVibe">진동: 켜짐</button>
@@ -362,7 +395,9 @@ var DEFAULTS={
   version:1,
   settings:{
     company:'세영나벨',
-    workStart:'09:00',
+    workStart:'08:30',
+    workEnd:'17:30',
+    settingsRev:2,
     sound:true,
     vibrate:true,
     wake:true,
@@ -374,6 +409,80 @@ var DEFAULTS={
   ],
   records:[],
   outbox:[]
+};
+
+/* ---------------- 대한민국 법정 공휴일 (2025~2027) ----------------
+   관공서의 공휴일에 관한 규정 기준. 일요일·토요일은 날짜 계산으로 따로 처리하고,
+   여기에는 주말이 아닌 공휴일과 대체공휴일·선거일·임시공휴일을 적는다. */
+var KR_HOLIDAYS={
+  /* 2025 */
+  '2025-01-01':'신정',
+  '2025-01-27':'임시공휴일',
+  '2025-01-28':'설날 연휴',
+  '2025-01-29':'설날',
+  '2025-01-30':'설날 연휴',
+  '2025-03-01':'삼일절',
+  '2025-03-03':'대체공휴일(삼일절)',
+  '2025-05-05':'어린이날·부처님오신날',
+  '2025-05-06':'대체공휴일(어린이날)',
+  '2025-06-03':'대통령선거일',
+  '2025-06-06':'현충일',
+  '2025-08-15':'광복절',
+  '2025-10-03':'개천절',
+  '2025-10-05':'추석 연휴',
+  '2025-10-06':'추석',
+  '2025-10-07':'추석 연휴',
+  '2025-10-08':'대체공휴일(추석)',
+  '2025-10-09':'한글날',
+  '2025-12-25':'성탄절',
+  /* 2026 */
+  '2026-01-01':'신정',
+  '2026-02-16':'설날 연휴',
+  '2026-02-17':'설날',
+  '2026-02-18':'설날 연휴',
+  '2026-03-01':'삼일절',
+  '2026-03-02':'대체공휴일(삼일절)',
+  '2026-05-01':'노동절',
+  '2026-05-05':'어린이날',
+  '2026-05-24':'부처님오신날',
+  '2026-05-25':'대체공휴일(부처님오신날)',
+  '2026-06-03':'전국동시지방선거일',
+  '2026-06-06':'현충일',
+  '2026-07-17':'제헌절',
+  '2026-08-15':'광복절',
+  '2026-08-17':'대체공휴일(광복절)',
+  '2026-09-24':'추석 연휴',
+  '2026-09-25':'추석',
+  '2026-09-26':'추석 연휴',
+  '2026-10-03':'개천절',
+  '2026-10-05':'대체공휴일(개천절)',
+  '2026-10-09':'한글날',
+  '2026-12-25':'성탄절',
+  /* 2027 */
+  '2027-01-01':'신정',
+  '2027-02-06':'설날 연휴',
+  '2027-02-07':'설날',
+  '2027-02-08':'설날 연휴',
+  '2027-02-09':'대체공휴일(설날)',
+  '2027-03-01':'삼일절',
+  '2027-05-01':'노동절',
+  '2027-05-03':'대체공휴일(노동절)',
+  '2027-05-05':'어린이날',
+  '2027-05-13':'부처님오신날',
+  '2027-06-06':'현충일',
+  '2027-07-17':'제헌절',
+  '2027-07-19':'대체공휴일(제헌절)',
+  '2027-08-15':'광복절',
+  '2027-08-16':'대체공휴일(광복절)',
+  '2027-09-14':'추석 연휴',
+  '2027-09-15':'추석',
+  '2027-09-16':'추석 연휴',
+  '2027-10-03':'개천절',
+  '2027-10-04':'대체공휴일(개천절)',
+  '2027-10-09':'한글날',
+  '2027-10-11':'대체공휴일(한글날)',
+  '2027-12-25':'성탄절',
+  '2027-12-27':'대체공휴일(성탄절)'
 };
 
 /* ---------------- 유틸 ---------------- */
@@ -412,12 +521,40 @@ function hFmt(ms){
   if(m<0) m=0;
   var h=Math.floor(m/60), mm=m%60;
   if(h===0) return mm+'분';
-  return h+'시간 '+(mm?mm+'분':'');
+  return (h+'시간 '+(mm?mm+'분':'')).replace(/\s+$/,'');
 }
 function hShort(ms){
   var m=Math.round(ms/60000);
   if(m<60) return m+'m';
   return (Math.floor(m/60))+'h'+(m%60? ' '+(m%60)+'m':'');
+}
+function setText(sel,v){ var el=$(sel); if(el) el.textContent=v; }
+
+/* ---------------- 공휴일 · 근무구분 ---------------- */
+function dkDate(dk){
+  var p=String(dk==null?'':dk).split('-');
+  if(p.length<3) return new Date(NaN);
+  return new Date(Number(p[0]),Number(p[1])-1,Number(p[2]));
+}
+function weekdayKR(dk){ return ['일','월','화','수','목','금','토'][dkDate(dk).getDay()]; }
+function dayLabel(dk){ return fmtDateShort(dk)+' ('+weekdayKR(dk)+')'; }
+function holidayName(dk){ return KR_HOLIDAYS[String(dk)]||''; }
+function isWeekendDay(dk){ var w=dkDate(dk).getDay(); return w===0||w===6; }
+/* 토·일·법정공휴일 = 특근일 */
+function isHolidayDay(dk){ return isWeekendDay(dk)||!!holidayName(dk); }
+function dayKindKR(dk){ return isHolidayDay(dk)?'특근':'평일'; }
+/* 정규 퇴근 시각(workEnd)의 그 날 기준 타임스탬프 */
+function cutTs(dk){
+  var st=(state && state.settings)? state.settings : DEFAULTS.settings;
+  var p=String(st.workEnd||'17:30').split(':');
+  var d=dkDate(dk);
+  d.setHours(Number(p[0])||0,Number(p[1])||0,0,0);
+  return d.getTime();
+}
+function cutNoteText(){
+  var st=(state && state.settings)? state.settings : DEFAULTS.settings;
+  var s=st.workStart||'08:30', e=st.workEnd||'17:30';
+  return '정규 '+s+' ~ '+e+' · 평일 '+e+' 이후 근무는 잔업 · 토·일·공휴일은 하루 전부 특근';
 }
 function toast(msg){
   var t=$('#toast');
@@ -451,6 +588,12 @@ function loadState(){
     state=JSON.parse(JSON.stringify(DEFAULTS));
   }
   if(!state.settings.sheetUrl) state.settings.sheetUrl=SHEET_URL;
+  if(!state.settings.workEnd) state.settings.workEnd='17:30';
+  // 설정 마이그레이션: 정규 근무 08:30~17:30 으로 기준 변경(이전 기기의 09:00 기본값만 바꿈)
+  if(Number(state.settings.settingsRev||0)<2){
+    if(!state.settings.workStart || String(state.settings.workStart)==='09:00') state.settings.workStart='08:30';
+    state.settings.settingsRev=2;
+  }
   if(!state.employees.length){
     state.employees=[{id:'emp_park',name:'박대용',dept:'',uid:'',createdAt:dateKey(),active:true}];
   }
@@ -974,94 +1117,151 @@ function openManualRecord(){
 /* ---------------- 기록·집계 ---------------- */
 var logMonth=monthKey();
 
+/* 하루 근무를 정규·잔업·특근으로 나누어 계산
+   - 평일: [출근,퇴근] 중 workEnd(17:30) 이전 = 정규, 이후 = 잔업 (조기출근은 정규에 포함)
+   - 토·일·공휴일: 그날 전체 근무 = 특근 (나누지 않음) */
 function workOf(empId,dk){
   var list=recordsOf(empId,dk);
-  var ms=0, start=null;
+  var cut=cutTs(dk);
+  var hol=isHolidayDay(dk);
+  var ms=0, regularMs=0, overtimeMs=0, holidayMs=0, start=null;
   for(var i=0;i<list.length;i++){
     var r=list[i];
-    if(r.type==='출근'){ if(start===null) start=r.ts||0; }
-    else if(r.type==='퇴근'){ if(start!==null){ ms+=((r.ts||0)-start); start=null; } }
+    if(r.type==='출근'){ if(start===null) start=(r.ts||0); }
+    else if(r.type==='퇴근'){
+      if(start===null) continue;
+      var s=start, e=(r.ts||0);
+      start=null;
+      if(e<=s) continue;
+      ms+=(e-s);
+      if(hol){ holidayMs+=(e-s); }
+      else{
+        regularMs+=Math.max(0, Math.min(e,cut)-s);
+        overtimeMs+=Math.max(0, e-Math.max(s,cut));
+      }
+    }
   }
-  return {ms:ms, open:(start!==null)};
+  return {ms:ms, regularMs:regularMs, overtimeMs:overtimeMs, holidayMs:holidayMs,
+          hol:hol, kind:(hol?'특근':'평일'), open:(start!==null)};
+}
+
+/* 직원·날짜별 집계 한 줄 */
+function monthWorkRows(month){
+  var recs=state.records.filter(function(r){return String(r.date).slice(0,7)===month;});
+  var seen={}, order=[], i;
+  for(i=0;i<recs.length;i++){
+    var k=recs[i].empId+'|'+recs[i].date;
+    if(!seen[k]){ seen[k]=1; order.push(k); }
+  }
+  order.sort();
+  var rows=[];
+  for(i=0;i<order.length;i++){
+    var p=order[i].split('|');
+    var eid=p[0], dk=p.slice(1).join('|');
+    var list=recordsOf(eid,dk);
+    var w=workOf(eid,dk);
+    var emp=employeeById(eid);
+    var inT='', outT='';
+    for(var j=0;j<list.length;j++){
+      if(list[j].type==='출근' && !inT) inT=list[j].time;
+      if(list[j].type==='퇴근') outT=list[j].time;
+    }
+    rows.push({
+      empId:eid, date:dk, hol:w.hol, kind:w.kind,
+      name: emp? emp.name : ((list[0]&&list[0].name)||'알 수 없음'),
+      dept: (emp&&emp.dept)||((list[0]&&list[0].dept)||''),
+      inTime:inT, outTime:outT,
+      ms:w.ms, regularMs:w.regularMs, overtimeMs:w.overtimeMs, holidayMs:w.holidayMs,
+      open:w.open, records:list
+    });
+  }
+  return rows;
 }
 
 function renderLog(){
   var sel=$('#logMonth');
   if(sel.value!==logMonth) sel.value=logMonth;
 
-  var recs=state.records.filter(function(r){return String(r.date).slice(0,7)===logMonth;});
-  recs.sort(function(a,b){return (a.ts||0)-(b.ts||0);});
-
-  // 직원별 집계
-  var days={}, hours={}, openDays={}, i, r;
-  for(i=0;i<recs.length;i++){
-    r=recs[i];
-    var k=r.empId+'|'+r.date;
-    if(!days[k]){ days[k]=1; }
-    var w=workOf(r.empId,r.date);
-    hours[k]=w.ms;
-    if(w.open) openDays[k]=1;
+  var rows=monthWorkRows(logMonth);
+  var empAgg={}, i, j, x;
+  for(i=0;i<rows.length;i++){
+    x=rows[i];
+    var a=empAgg[x.empId];
+    if(!a){ a=empAgg[x.empId]={days:0,ms:0,regular:0,overtime:0,holiday:0,open:0}; }
+    a.days+=1; a.ms+=x.ms; a.regular+=x.regularMs; a.overtime+=x.overtimeMs; a.holiday+=x.holidayMs;
+    if(x.open) a.open+=1;
   }
-  var empAgg={};
-  var keys=Object.keys(days);
-  for(i=0;i<keys.length;i++){
-    var kk=keys[i];
-    var parts=kk.split('|');
-    var eid=parts[0];
-    if(!empAgg[eid]) empAgg[eid]={days:0,ms:0,open:0};
-    empAgg[eid].days+=1;
-    empAgg[eid].ms+=hours[kk]||0;
-    if(openDays[kk]) empAgg[eid].open+=1;
+  var totalMs=0, totalRegular=0, totalOvertime=0, totalHoliday=0, totalDays=0;
+  var eids=Object.keys(empAgg);
+  for(i=0;i<eids.length;i++){
+    var aa=empAgg[eids[i]];
+    totalMs+=aa.ms; totalRegular+=aa.regular; totalOvertime+=aa.overtime;
+    totalHoliday+=aa.holiday; totalDays+=aa.days;
   }
-  var totalMs=0, totalDays=0, eids=Object.keys(empAgg);
-  for(i=0;i<eids.length;i++){ totalMs+=empAgg[eids[i]].ms; totalDays+=empAgg[eids[i]].days; }
-  $('#sumHours').textContent=hShort(totalMs)+'';
-  $('#sumDays').textContent=String(totalDays);
-  $('#sumAvg').textContent=totalDays? hShort(totalMs/totalDays) : '0h';
+  setText('#sumHours', hShort(totalMs));
+  setText('#sumRegular', hShort(totalRegular));
+  setText('#sumOvertime', hShort(totalOvertime));
+  setText('#sumHoliday', hShort(totalHoliday));
+  setText('#sumDays', String(totalDays));
+  setText('#sumAvg', totalDays? hShort(totalMs/totalDays) : '0h');
+  setText('#cutNote', cutNoteText());
 
-  // 표
+  // 직원별 근무 요약 표
   var tb=$('#monthTable').querySelector('tbody');
   if(!eids.length){
-    tb.innerHTML='<tr><td colspan="5" class="empty">기록이 없습니다.</td></tr>';
+    tb.innerHTML='<tr><td colspan="7" class="empty">기록이 없습니다.</td></tr>';
   }else{
     eids.sort(function(a,b){return empAgg[b].ms-empAgg[a].ms;});
-    var rows='';
+    var trs='';
     for(i=0;i<eids.length;i++){
-      var id=eids[i], a=empAgg[id];
+      var id=eids[i], ag=empAgg[id];
       var emp=employeeById(id);
-      var nm=emp? emp.name : (recs.filter(function(x){return x.empId===id;})[0]||{}).name || '알 수 없음';
-      rows+='<tr><td class="name">'+esc(nm)+'</td><td>'+a.days+'</td><td>'+hFmt(a.ms)+'</td><td>'+
-        hFmt(a.days? a.ms/a.days:0)+'</td><td>'+(a.open? '<span class="tag late">'+a.open+'</span>':'')+'</td></tr>';
+      var nm=emp? emp.name : ((rows.filter(function(z){return z.empId===id;})[0]||{}).name || '알 수 없음');
+      trs+='<tr><td class="name">'+esc(nm)+'</td><td>'+ag.days+'</td><td>'+hShort(ag.ms)+'</td><td>'+
+        hShort(ag.regular)+'</td><td>'+(ag.overtime? hShort(ag.overtime):'-')+'</td><td>'+
+        (ag.holiday? hShort(ag.holiday):'-')+'</td><td>'+(ag.open? '<span class="tag late">'+ag.open+'</span>':'')+'</td></tr>';
     }
-    tb.innerHTML=rows;
+    tb.innerHTML=trs;
   }
 
-  // 일자별
-  var byDate={};
-  for(i=0;i<recs.length;i++){
-    r=recs[i];
-    if(!byDate[r.date]) byDate[r.date]=[];
-    byDate[r.date].push(r);
+  // 일자별 출퇴근 (직원별 한 줄 + 정규·잔업·특근 배지)
+  var byDate={}, dates=[];
+  for(i=0;i<rows.length;i++){
+    x=rows[i];
+    if(!byDate[x.date]){ byDate[x.date]=[]; dates.push(x.date); }
+    byDate[x.date].push(x);
   }
-  var dates=Object.keys(byDate).sort().reverse();
-  $('#logCount').textContent=recs.length? recs.length+'건' : '';
+  dates.sort().reverse();
+  $('#logCount').textContent=rows.length? (rows.length+'일 · '+state.records.filter(function(r){return String(r.date).slice(0,7)===logMonth;}).length+'건') : '';
   var box=$('#dayList');
   if(!dates.length){ box.innerHTML='<div class="empty">'+esc(logMonth)+' 기록이 없습니다.</div>'; }
   else{
     var html='';
     for(i=0;i<dates.length;i++){
       var dk=dates[i];
-      var list=byDate[dk];
-      html+='<div class="daygroup"><h3>'+esc(fmtDateShort(dk))+' <em>'+list.length+'건</em></h3>';
-      for(var j=0;j<list.length;j++){
-        var rr=list[j];
-        html+='<div class="rec">'+
-          '<div class="t">'+esc(rr.time)+'</div>'+
-          '<div class="n">'+esc(rr.name)+'</div>'+
-          (rr.note? '<span class="tag late">'+esc(rr.note)+'</span>':'')+
-          '<span class="tag '+(rr.type==='출근'?'in':'out')+'">'+esc(rr.type)+'</span>'+
-          '<button class="btn sm" data-del="'+esc(rr.id)+'" style="min-height:30px;padding:0 8px">삭제</button>'+
-        '</div>';
+      var list=byDate[dk].slice().sort(function(a,b){ return a.name<b.name? -1 : a.name>b.name? 1 : 0; });
+      var dayMs=0;
+      for(j=0;j<list.length;j++) dayMs+=list[j].ms;
+      var hn=holidayName(dk);
+      html+='<div class="daygroup"><h3><span>'+esc(dayLabel(dk))+(hn? ' <span class="dn">'+esc(hn)+'</span>':'')+'</span> <em>'+list.length+'명 · '+hShort(dayMs)+'</em></h3>';
+      for(j=0;j<list.length;j++){
+        var xr=list[j];
+        html+='<div class="ework"><div class="eh"><b>'+esc(xr.name)+'</b>';
+        if(xr.hol){ html+='<span class="tag hol">특근</span>'; }
+        else if(xr.overtimeMs>0){ html+='<span class="tag ot">잔업 +'+hFmt(xr.overtimeMs)+'</span>'; }
+        else{ html+='<span class="tag wd">평일</span>'; }
+        if(xr.open) html+='<span class="tag late">미퇴근</span>';
+        html+='<span class="tot">총 '+hFmt(xr.ms)+'</span></div>';
+        html+='<div class="es">';
+        for(var q=0;q<xr.records.length;q++){
+          var rec=xr.records[q];
+          html+='<button class="seg" data-del="'+esc(rec.id)+'">'+esc(String(rec.time).slice(0,5))+' '+esc(rec.type)+(rec.note? ' · '+esc(rec.note):'')+' ✕</button>';
+        }
+        if(xr.hol){ html+='<span class="seg">특근 '+(xr.ms? hShort(xr.ms):'0m')+'</span>'; }
+        else{
+          html+='<span class="seg">정규 '+hShort(xr.regularMs)+(xr.overtimeMs? ' · 잔업 '+hShort(xr.overtimeMs):'')+'</span>';
+        }
+        html+='</div></div>';
       }
       html+='</div>';
     }
@@ -1093,8 +1293,33 @@ function downloadCSV(scope){
   saveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'출퇴근_'+(scope==='month'?logMonth:'전체')+'.csv');
   toast('CSV 파일을 저장했습니다');
 }
-function saveBlob(blob,filename){
-  var a=document.createElement('a');
+
+/* 근무집계 CSV: 직원·날짜별 총근무·정규·잔업·특근 */
+function downloadWorkCsv(month){
+  month=month||logMonth;
+  var rows=monthWorkRows(month);
+  if(!rows.length){ toast('내려받을 근무집계가 없습니다'); return; }
+  rows.sort(function(a,b){
+    if(a.date!==b.date) return a.date<b.date? -1:1;
+    return a.name<b.name? -1 : a.name>b.name? 1:0;
+  });
+  var lines=['날짜,요일,이름,부서,구분,출근,퇴근,총근무(분),총근무(시간),정규,잔업,특근'];
+  var tMs=0,tReg=0,tOt=0,tHol=0;
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    tMs+=r.ms; tReg+=r.regularMs; tOt+=r.overtimeMs; tHol+=r.holidayMs;
+    lines.push([r.date, weekdayKR(r.date), r.name, r.dept, r.kind,
+      String(r.inTime||'').slice(0,5), String(r.outTime||'').slice(0,5),
+      Math.round(r.ms/60000), hFmt(r.ms), hFmt(r.regularMs), hFmt(r.overtimeMs), hFmt(r.holidayMs)
+    ].map(csvCell).join(','));
+  }
+  lines.push(['합계','','','','','','',Math.round(tMs/60000), hFmt(tMs), hFmt(tReg), hFmt(tOt), hFmt(tHol)].map(csvCell).join(','));
+  var csv='\uFEFF'+lines.join('\r\n');
+  saveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'근무집계_'+month+'.csv');
+  toast('근무집계 CSV를 저장했습니다');
+}
+
+function saveBlob(blob,filename){  var a=document.createElement('a');
   var url=URL.createObjectURL(blob);
   a.href=url; a.download=filename;
   document.body.appendChild(a);
@@ -1175,6 +1400,8 @@ function renderAdmin(){
   $('#brandCompany').textContent=state.settings.company||'세영나벨';
   $('#setCompany').value=state.settings.company||'';
   $('#setWorkStart').value=state.settings.workStart||'';
+  $('#setWorkEnd').value=state.settings.workEnd||'';
+  setText('#cutNoteAdmin', cutNoteText());
   $('#setSheetUrl').value=state.settings.sheetUrl||'';
   $('#setWebhook').value=state.settings.webhook||'';
   $('#setSound').textContent='효과음: '+(state.settings.sound?'켜짐':'꺼짐');
@@ -1283,6 +1510,7 @@ function bind(){
   });
   $('#csvMonth').addEventListener('click',function(){ downloadCSV('month'); });
   $('#csvAll').addEventListener('click',function(){ downloadCSV('all'); });
+  $('#csvWork').addEventListener('click',function(){ downloadWorkCsv(logMonth); });
   $('#addManualBtn').addEventListener('click',openManualRecord);
 
   // 직원
@@ -1308,7 +1536,11 @@ function bind(){
   });
   $('#setWorkStart').addEventListener('change',function(){
     state.settings.workStart=$('#setWorkStart').value;
-    save();
+    save(); renderLog(); renderAdmin();
+  });
+  $('#setWorkEnd').addEventListener('change',function(){
+    state.settings.workEnd=$('#setWorkEnd').value || '17:30';
+    save(); renderLog(); renderAdmin(); toast('잔업 기준 시각을 '+state.settings.workEnd+' 로 저장했습니다');
   });
   $('#setSheetUrl').addEventListener('change',function(){
     state.settings.sheetUrl=$('#setSheetUrl').value.trim();

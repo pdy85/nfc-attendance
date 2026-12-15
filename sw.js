@@ -1,5 +1,5 @@
 /* 세영나벨 NFC 출퇴근 · 오프라인 캐시 (network-first) */
-const CACHE = 'syb-nfc-attendance-v2';
+const CACHE = 'syb-nfc-attendance-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (e) => {
