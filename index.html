@@ -397,7 +397,6 @@ var DEFAULTS={
     company:'세영나벨',
     workStart:'08:30',
     workEnd:'17:30',
-    settingsRev:2,
     sound:true,
     vibrate:true,
     wake:true,
@@ -572,6 +571,7 @@ function loadState(){
   try{ raw=localStorage.getItem(LS_KEY); }catch(e){}
   if(!raw){
     state=JSON.parse(JSON.stringify(DEFAULTS));
+    state.settings.settingsRev=2;
     save();
     return;
   }
