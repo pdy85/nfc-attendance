@@ -810,7 +810,16 @@ function showBanner(emp,rec){
 /* ---------------- NFC ---------------- */
 var ndef=null, scanning=false, wakeLock=null;
 
-function nfcSupported(){ return 'NDEFReader' in window; }
+/* 안드로이드 앱(WebView) 안에서 열렸는지 확인.
+   앱에서는 웹 NDEFReader 대신 네이티브 리더모드가 카드를 읽어 handleNativeNfcUid() 로 넘겨 준다.
+   일반 브라우저(GitHub Pages)에서는 이 객체가 없으므로 기존 동작 그대로다. */
+function nativeBridge(){
+  try{ return (typeof window!=='undefined' && window.AndroidNfcBridge) ? window.AndroidNfcBridge : null; }
+  catch(e){ return null; }
+}
+function isNativeApp(){ return !!nativeBridge(); }
+
+function nfcSupported(){ return isNativeApp() || ('NDEFReader' in window); }
 
 function setPill(cls,text){
   var p=$('#nfcPill');
@@ -819,6 +828,20 @@ function setPill(cls,text){
 }
 function updateNfcUI(){
   var btn=$('#scanBtn');
+  if(isNativeApp()){
+    if(scanning){
+      setPill('on','안드로이드 앱 NFC 대기 중 · 카드를 대 주세요');
+      btn.textContent='앱 NFC 자동 스캔 켜짐';
+    }else{
+      setPill('idle','앱 NFC 자동 스캔 일시 정지됨');
+      btn.textContent='앱 NFC 자동 스캔 다시 켜기';
+    }
+    btn.classList.remove('stop');
+    btn.disabled=false;
+    var shn=$('#scanHint');
+    if(shn) shn.textContent='앱이 화면에 떠 있는 동안에는 버튼을 누르지 않아도 카드를 기기 뒷면(카메라 근처)에 대면 자동으로 기록됩니다.';
+    return;
+  }
   if(!nfcSupported()){
     setPill('warn','이 브라우저는 NFC를 지원하지 않습니다');
     btn.textContent='안드로이드 크롬에서 실행하세요';
@@ -847,10 +870,20 @@ function stopNFC(){
   scanning=false;
   try{ if(ndef) ndef.onreading=null; }catch(e){}
   ndef=null;
+  if(isNativeApp()){ try{ if(nativeBridge().pause) nativeBridge().pause(); }catch(e){} }
   releaseWake();
   updateNfcUI();
 }
 async function startNFC(){
+  if(isNativeApp()){
+    /* 앱: 네이티브 리더모드를 (다시) 켠다. 화면이 켜져 있으면 버튼 없이도 계속 읽힌다. */
+    scanning=true;
+    updateNfcUI();
+    try{ if(nativeBridge().restart) nativeBridge().restart(); }catch(e){}
+    beep('start'); vibrate('start');
+    requestWake();
+    return;
+  }
   if(!nfcSupported()){ updateNfcUI(); return; }
   if(scanning){ stopNFC(); return; }
   try{
@@ -883,6 +916,27 @@ async function startNFC(){
       [{label:'확인',kind:'primary',onClick:function(){ var mb=$('#manualBox'); if(mb) mb.open=true; }}]);
   }
 }
+/* 네이티브(안드로이드 앱)가 카드 UID를 읽었을 때 호출하는 진입점.
+   앱의 MainActivity 가 window.handleNativeNfcUid('04A1B2C3D4E5F6') 를 부른다.
+   실제 처리는 기존 handleUid() 가 그대로 맡는다(쿨다운·신규카드 등록·출퇴근 판정·outbox 전송·효과음). */
+var nativeLast={uid:'',ts:0};
+function handleNativeNfcUid(uid){
+  var n=normUid(uid);
+  if(!n) return;
+  var now=Date.now();
+  /* 카드를 계속 대고 있을 때 네이티브가 반복 호출하는 것을 한 번만 처리 */
+  if(n===nativeLast.uid && (now-nativeLast.ts)<1500) return;
+  nativeLast.uid=n; nativeLast.ts=now;
+  audioCtx();
+  handleUid(n,'native');
+}
+/* 예전/brief 이름 호환 */
+function onNfcRead(uid){ handleNativeNfcUid(uid); }
+try{
+  window.handleNativeNfcUid=handleNativeNfcUid;
+  window.onNfcRead=onNfcRead;
+}catch(e){}
+
 async function requestWake(){
   if(!state.settings.wake) return;
   if(!('wakeLock' in navigator)) return;
@@ -1352,6 +1406,17 @@ function saveBlob(blob,filename){  var a=document.createElement('a');
   setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); },1200);
 }
 
+/* 안드로이드 앱에서는 자바가 직접 POST 한다(file:// → http:// 는 CORS 영향 없음).
+   반환이 "OK..."로 시작하면 전송 성공. 브라우저에서는 null 을 돌려 fetch 를 쓴다. */
+function nativePost(url,body){
+  var b=nativeBridge();
+  if(!b || !b.postJson) return null;
+  try{
+    var r=String(b.postJson(url,body)||'');
+    return r.indexOf('OK')===0;
+  }catch(e){ return false; }
+}
+
 /* ---------------- 구글 시트 웹훅 ---------------- */
 var syncing=false;
 function flushOutbox(){
@@ -1376,6 +1441,8 @@ function flushOutbox(){
       type:rec.type, time:rec.time, note:rec.note||'', empId:rec.empId
     };
     try{
+      var np=nativePost(url,JSON.stringify(payload));
+      if(np===true){ next(); return; }
       fetch(url,{
         method:'POST',
         mode:'no-cors',
@@ -1699,6 +1766,11 @@ function bind(){
   $('#webhookTest').addEventListener('click',function(){
     var url=(state.settings.webhook||'').trim();
     if(!url){ toast('웹훅 URL을 먼저 입력해 주세요'); return; }
+    var np=nativePost(url,JSON.stringify({type:'ping'}));
+    if(np!==null){
+      toast(np? '연결됐습니다 · 서버가 응답했습니다' : '연결 실패 · 주소와 PC 서버 상태를 확인해 주세요');
+      return;
+    }
     try{
       fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'ping'})})
         .then(function(){ toast('전송했습니다 · 시트에 행이 생기는지 확인해 주세요'); })
@@ -1815,6 +1887,7 @@ function init(){
   loadState();
   adminUnlock=false;   // 새로 열었을 때는 항상 잠긴 상태로 시작
   logMonth=monthKey();
+  if(isNativeApp()) scanning=true;   // 앱은 열리자마자 네이티브 NFC 대기 상태
   bind();
   tick();
   renderAll();
