@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3b73">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="출퇴근">
+<meta name="description" content="세영나벨 직원용 NFC UID 출퇴근 기록기">
+<title>세영나벨 · NFC 출퇴근</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{
+  --navy:#1f3b73; --navy2:#2c55a0; --ink:#0f172a; --muted:#64748b;
+  --bg:#eef2f8; --card:#ffffff; --line:#dbe3ee;
+  --green:#15803d; --green2:#22c55e; --orange:#c2410c; --orange2:#fb923c; --red:#b91c1c;
+  --r:18px; --shadow:0 1px 2px rgba(15,23,42,.06), 0 10px 26px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg); color:var(--ink); font-size:16px; line-height:1.45;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+button,input,select,textarea{font-family:inherit;}
+.topbar{
+  position:sticky; top:0; z-index:30;
+  background:linear-gradient(135deg,#1f3b73,#2c55a0 60%,#356bc4);
+  color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 12px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  box-shadow:0 4px 16px rgba(15,23,42,.18);
+}
+.brand{display:flex; align-items:baseline; gap:8px; min-width:0;}
+.brand b{font-size:17px; letter-spacing:-.01em;}
+.brand span{font-size:12px; opacity:.82; font-weight:700; letter-spacing:.06em;}
+.topbar .mini{font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; opacity:.92;}
+.wrap{max-width:760px; margin:0 auto; padding:14px 14px 26px;}
+.view{display:none;}
+.view.active{display:block;}
+.card{background:var(--card); border-radius:var(--r); padding:16px; margin-top:14px; box-shadow:var(--shadow);}
+.card > h2{font-size:13px; margin:0 0 12px; color:var(--muted); font-weight:800; letter-spacing:.06em;}
+.card > h2 .r{float:right; font-weight:800; color:var(--navy);}
+.clockcard{text-align:center; padding:18px 16px 16px;}
+#clock{font-size:clamp(46px,15.5vw,72px); font-weight:800; letter-spacing:-.035em; font-variant-numeric:tabular-nums; line-height:1.02; margin:2px 0 0;}
+#clockDate{font-size:15px; font-weight:700; color:var(--muted); margin-top:6px;}
+.pill{display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; font-weight:800; font-size:13.5px; margin-bottom:4px;}
+.pill .dot{width:9px; height:9px; border-radius:50%; background:#94a3b8;}
+.pill.idle{background:#e6ebf3; color:#475569;}
+.pill.on{background:#dcfce7; color:#166534;}
+.pill.on .dot{background:#22c55e; box-shadow:0 0 0 0 rgba(34,197,94,.7); animation:pulse 1.8s infinite;}
+.pill.warn{background:#fef3c7; color:#92400e;}
+.pill.err{background:#fee2e2; color:#991b1b;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.65);}70%{box-shadow:0 0 0 12px rgba(34,197,94,0);}100%{box-shadow:0 0 0 0 rgba(34,197,94,0);}}
+.scan-btn{
+  width:100%; height:68px; border:0; border-radius:18px; margin-top:12px;
+  font-size:19px; font-weight:800; color:#fff; letter-spacing:.01em;
+  background:linear-gradient(180deg,#22c55e,#16a34a);
+  box-shadow:0 10px 22px rgba(22,163,74,.30);
+  transition:transform .08s ease, box-shadow .2s ease;
+}
+.scan-btn:active{transform:translateY(2px) scale(.995);}
+.scan-btn.stop{background:linear-gradient(180deg,#64748b,#475569); box-shadow:0 10px 22px rgba(71,85,105,.28);}
+.scan-btn:disabled{background:#cbd5e1; color:#64748b; box-shadow:none;}
+.hint{font-size:13.5px; color:var(--muted); margin:8px 0 0;}
+.banner{
+  border-radius:20px; padding:20px 16px; min-height:126px; margin-top:14px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  background:#fff; border:2px solid var(--line); text-align:center;
+  transition:all .25s ease;
+}
+.banner.in{border-color:var(--green2); background:linear-gradient(180deg,#f2fdf5,#dcfce7);}
+.banner.out{border-color:var(--orange2); background:linear-gradient(180deg,#fff8f1,#ffedd5);}
+.banner.err{border-color:#fca5a5; background:linear-gradient(180deg,#fff5f5,#fee2e2);}
+.banner .b-name{font-size:27px; font-weight:800; letter-spacing:-.02em;}
+.banner .b-type{font-size:19px; font-weight:800;}
+.banner.in .b-type{color:var(--green);}
+.banner.out .b-type{color:var(--orange);}
+.banner .b-time{font-size:23px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em;}
+.banner .b-note{font-size:13px; font-weight:800; color:#b45309; background:#fef3c7; padding:3px 10px; border-radius:999px;}
+.banner.stale{opacity:.62;}
+.banner.stale .b-name{font-size:20px;}
+.rec{display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid #eef2f7;}
+.rec:last-child{border-bottom:0;}
+.rec .t{font-variant-numeric:tabular-nums; font-weight:800; font-size:17px; min-width:92px;}
+.rec .n{font-weight:700; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.tag{font-size:11.5px; font-weight:800; padding:4px 9px; border-radius:999px; white-space:nowrap;}
+.tag.in{background:#dcfce7; color:#166534;}
+.tag.out{background:#ffedd5; color:#9a3412;}
+.tag.late{background:#fef3c7; color:#92400e;}
+.empty{color:var(--muted); font-size:14px; text-align:center; padding:16px 0;}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px;}
+.stat{background:#f8fafc; border:1px solid #e8eef7; border-radius:14px; padding:11px 8px; text-align:center;}
+.stat b{display:block; font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em;}
+.stat span{font-size:11.5px; font-weight:800; color:var(--muted);}
+details{border-top:1px solid #eef2f7; margin-top:12px; padding-top:10px;}
+details > summary{cursor:pointer; font-weight:800; font-size:14px; color:var(--navy); list-style:none;}
+details > summary::-webkit-details-marker{display:none;}
+details > summary:before{content:"＋ "; font-weight:800;}
+details[open] > summary:before{content:"－ ";}
+.field{display:block; margin-bottom:10px;}
+.field > span{font-size:12.5px; font-weight:800; color:var(--muted); display:block; margin-bottom:6px;}
+input[type=text],input[type=time],input[type=date],input[type=month],input[type=url],input[type=password],select,textarea{
+  width:100%; min-height:48px; border:1.5px solid var(--line); border-radius:12px;
+  padding:10px 13px; font-size:16px; background:#fff; color:var(--ink); appearance:none;
+}
+input:focus,select:focus,textarea:focus{outline:none; border-color:var(--navy); box-shadow:0 0 0 3px rgba(31,59,115,.12);}
+textarea{min-height:96px; line-height:1.5; font-size:13px; font-family:ui-monospace,SFMono-Regular,Menlo,consolas,monospace;}
+select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='2' fill='none' stroke-linecap='round'/></svg>"); background-repeat:no-repeat; background-position:right 14px center; padding-right:36px;}
+.btn{min-height:50px; border-radius:13px; border:1.5px solid var(--line); background:#fff; font-weight:800; font-size:15px; color:var(--ink); padding:0 16px;}
+.btn:active{transform:translateY(1px);}
+.btn.primary{background:var(--navy); color:#fff; border-color:var(--navy);}
+.btn.green{background:linear-gradient(180deg,#22c55e,#16a34a); color:#fff; border-color:#16a34a;}
+.btn.danger{background:#fef2f2; color:var(--red); border-color:#fecaca;}
+.btn.sm{min-height:38px; font-size:13px; border-radius:10px; padding:0 12px;}
+.btn.block{width:100%;}
+.row{display:flex; gap:8px; flex-wrap:wrap;}
+.row > .btn{flex:1; min-width:120px;}
+.tblwrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+table.tbl{width:100%; border-collapse:collapse; font-size:14px;}
+table.tbl th{background:#f8fafc; color:var(--muted); font-size:11.5px; font-weight:800; text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); white-space:nowrap;}
+table.tbl td{padding:10px 8px; border-bottom:1px solid #eef2f7; font-variant-numeric:tabular-nums; white-space:nowrap;}
+table.tbl tr:last-child td{border-bottom:0;}
+table.tbl td.name{font-weight:800; white-space:normal;}
+.daygroup{margin-bottom:14px;}
+.daygroup h3{font-size:13.5px; font-weight:800; color:var(--navy); margin:0 0 6px; display:flex; justify-content:space-between; align-items:center;}
+.daygroup h3 em{font-style:normal; font-size:12px; color:var(--muted); font-weight:800;}
+.emp{display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid #eef2f7;}
+.emp:last-child{border-bottom:0;}
+.avatar{width:42px; height:42px; border-radius:50%; background:#e6ebf3; color:var(--navy); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:16px; flex:0 0 42px;}
+.emp .info{flex:1; min-width:0;}
+.emp .info b{display:block; font-size:15.5px; font-weight:800;}
+.emp .info small{display:block; color:var(--muted); font-size:12.5px; font-weight:700; word-break:break-all;}
+.uidbox{background:#f1f5fb; border:1.5px dashed #c7d5ea; border-radius:12px; padding:12px; text-align:center; font-family:ui-monospace,SFMono-Regular,Menlo,consolas,monospace; font-size:17px; font-weight:800; letter-spacing:.06em; color:var(--navy); margin:10px 0 14px; word-break:break-all;}
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:40;
+  display:grid; grid-template-columns:repeat(3,1fr);
+  background:rgba(255,255,255,.97); backdrop-filter:blur(12px);
+  border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar button{background:none; border:0; padding:9px 4px 10px; display:flex; flex-direction:column; align-items:center; gap:2px; color:#94a3b8; font-size:11.5px; font-weight:800;}
+.tabbar button .ico{font-size:21px; line-height:1.1;}
+.tabbar button.active{color:var(--navy);}
+.modal-backdrop{position:fixed; inset:0; z-index:60; background:rgba(15,23,42,.55); display:none; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px);}
+.modal-backdrop.open{display:flex;}
+.modal-card{background:#fff; border-radius:20px; width:100%; max-width:440px; max-height:88vh; overflow-y:auto; padding:20px; box-shadow:0 24px 60px rgba(15,23,42,.32); animation:pop .16s ease-out;}
+@keyframes pop{from{transform:scale(.96); opacity:.4;} to{transform:scale(1); opacity:1;}}
+.modal-card h3{margin:0 0 6px; font-size:19px; font-weight:800; letter-spacing:-.01em;}
+.modal-actions{display:flex; flex-direction:column; gap:8px; margin-top:16px;}
+.modal-actions .btn{width:100%;}
+#toast{position:fixed; left:50%; transform:translateX(-50%) translateY(20px); bottom:calc(96px + env(safe-area-inset-bottom)); background:rgba(15,23,42,.92); color:#fff; font-size:14px; font-weight:700; padding:11px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:all .22s ease; z-index:80; max-width:88vw; text-align:center;}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+.pending{background:#1f3b73; color:#fff; border-radius:14px; padding:12px 14px; display:none; align-items:center; gap:10px; margin-top:12px; font-weight:800; font-size:14px;}
+.pending.show{display:flex;}
+.pending button{margin-left:auto; background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; padding:7px 12px; font-weight:800; font-size:13px;}
+.notice{background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:14px; padding:12px 14px; font-size:13.5px; font-weight:700; margin-top:12px;}
+.notice.blue{background:#eff6ff; border-color:#bfdbfe; color:#1e40af;}
+.codebox{position:relative;}
+.codebox .btn{position:absolute; right:8px; top:8px;}
+.gate{display:none;}
+.gate.show{display:block;}
+@media(min-width:720px){
+  .stats{grid-template-columns:repeat(3,1fr);}
+  .modal-actions{flex-direction:row;}
+  .modal-actions .btn{flex:1;}
+}
+@media print{.tabbar,.topbar{display:none;}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><b id="brandCompany">세영나벨</b><span>NFC 출퇴근</span></div>
+  <div class="mini" id="miniClock">--:--</div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= 출퇴근 찍기 ================= -->
+  <section class="view active" id="view-scan">
+    <div class="card clockcard">
+      <div class="pill idle" id="nfcPill"><span class="dot"></span><span id="nfcPillText">NFC 대기 중지됨</span></div>
+      <div id="clock">--:--:--</div>
+      <div id="clockDate">-</div>
+      <button class="scan-btn" id="scanBtn">NFC 스캔 시작</button>
+      <p class="hint" id="scanHint">버튼을 누른 뒤 직원 카드를 기기 뒷면에 대면 자동으로 기록됩니다.</p>
+      <div class="stats">
+        <div class="stat"><b id="stTodayIn">0</b><span>오늘 출근</span></div>
+        <div class="stat"><b id="stTodayOut">0</b><span>오늘 퇴근</span></div>
+        <div class="stat"><b id="stEmp">0</b><span>등록 직원</span></div>
+      </div>
+    </div>
+
+    <div class="banner" id="banner">
+      <div class="b-name">카드를 대 주세요</div>
+      <div class="hint" style="margin-top:2px">기록되면 이 자리에 크게 표시됩니다.</div>
+    </div>
+
+    <div class="pending" id="pendingBar">
+      <span id="pendingText">카드를 대 주세요</span>
+      <button id="pendingCancel">취소</button>
+    </div>
+
+    <div class="card">
+      <h2>방금 찍힌 기록 <span class="r" id="recentCount"></span></h2>
+      <div id="recentList"><div class="empty">아직 기록이 없습니다.</div></div>
+    </div>
+
+    <div class="card">
+      <h2>수동 기록 (NFC 없이)</h2>
+      <div id="quickGrid" class="row"></div>
+      <details id="manualBox">
+        <summary>UID 직접 입력 / 테스트</summary>
+        <div style="margin-top:10px">
+          <label class="field"><span>NFC UID</span>
+            <input type="text" id="manualUid" placeholder="예: 04A2B3C4" autocomplete="off" autocapitalize="characters">
+          </label>
+          <button class="btn primary block" id="manualGo">이 UID로 찍기</button>
+          <p class="hint">PC·NFC 미지원 기기에서 화면을 확인하거나, 카드가 인식되지 않을 때 사용하세요.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= 기록·집계 ================= -->
+  <section class="view" id="view-log">
+    <div class="card">
+      <h2>기간</h2>
+      <label class="field"><span>월 선택</span><input type="month" id="logMonth"></label>
+      <div class="stats">
+        <div class="stat"><b id="sumHours">0h</b><span>총 근무시간</span></div>
+        <div class="stat"><b id="sumDays">0</b><span>출근 인원·일</span></div>
+        <div class="stat"><b id="sumAvg">0h</b><span>1인 평균</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>직원별 근무 요약</h2>
+      <div class="tblwrap"><table class="tbl" id="monthTable">
+        <thead><tr><th>이름</th><th>출근일수</th><th>총 근무</th><th>평균</th><th>미퇴근</th></tr></thead>
+        <tbody><tr><td colspan="5" class="empty">기록이 없습니다.</td></tr></tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h2>일자별 출퇴근 <span class="r" id="logCount"></span></h2>
+      <div id="dayList"><div class="empty">기록이 없습니다.</div></div>
+    </div>
+
+    <div class="card">
+      <h2>내보내기 · 직접 추가</h2>
+      <div class="row">
+        <button class="btn primary" id="csvMonth">이번 달 CSV</button>
+        <button class="btn" id="csvAll">전체 CSV</button>
+      </div>
+      <p class="hint">엑셀에서 바로 열리는 UTF-8 CSV로 내려받습니다.</p>
+      <button class="btn block" id="addManualBtn" style="margin-top:10px">기록 직접 추가 (시간 수정용)</button>
+    </div>
+  </section>
+
+  <!-- ================= 직원·설정 ================= -->
+  <section class="view" id="view-admin">
+    <div class="card">
+      <h2>직원 명단 <span class="r" id="empCount"></span></h2>
+      <div id="empList"><div class="empty">등록된 직원이 없습니다.</div></div>
+      <div style="margin-top:12px">
+        <label class="field"><span>이름</span><input type="text" id="newName" placeholder="예: 김민수" autocomplete="off"></label>
+        <label class="field"><span>직책/부서 (선택)</span><input type="text" id="newDept" placeholder="예: 생산팀" autocomplete="off"></label>
+        <button class="btn primary block" id="addEmpBtn">직원 추가</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>기록 설정</h2>
+      <label class="field"><span>회사명 (상단 표시)</span><input type="text" id="setCompany" autocomplete="off"></label>
+      <label class="field"><span>출근 기준시각 (이후 기록은 '지각' 표시)</span><input type="time" id="setWorkStart"></label>
+      <div class="row" style="margin-top:4px">
+        <button class="btn" id="setSound">효과음: 켜짐</button>
+        <button class="btn" id="setVibe">진동: 켜짐</button>
+        <button class="btn" id="setWake">화면 켜둠: 켜짐</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>구글 시트 연동</h2>
+      <label class="field"><span>출퇴근 기록부 (구글 시트)</span>
+        <input type="url" id="setSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
+      </label>
+      <label class="field"><span>웹훅 URL (Apps Script 웹 앱 주소)</span>
+        <input type="url" id="setWebhook" placeholder="https://script.google.com/macros/s/.../exec">
+      </label>
+      <div class="row">
+        <button class="btn primary" id="webhookTest">연결 테스트</button>
+        <button class="btn" id="openSheet">시트 열기</button>
+        <button class="btn" id="retrySync">대기분 전송</button>
+      </div>
+      <p class="hint" id="syncState">-</p>
+      <details>
+        <summary>구글 시트에 자동 기록하는 방법 (3분)</summary>
+        <div style="margin-top:10px; font-size:13.5px; line-height:1.6">
+          <p style="margin:0 0 8px">1. <b>시트 열기</b>로 기록부를 엽니다.<br>
+          2. 시트 메뉴에서 <b>확장 프로그램 → Apps Script</b>를 누릅니다.<br>
+          3. 아래 코드를 통째로 붙여넣고 저장합니다.<br>
+          4. <b>배포 → 새 배포 → '웹 앱'</b>, 실행: <b>나</b>, 액세스: <b>모든 사용자</b>로 배포합니다.<br>
+          5. 나온 <b>웹 앱 URL</b>을 위 '웹훅 URL' 칸에 붙여넣습니다.</p>
+          <div class="codebox">
+            <button class="btn sm" id="copyScript">복사</button>
+            <textarea id="scriptCode" readonly></textarea>
+          </div>
+          <p class="hint">웹훅이 비어 있어도 이 기기에는 모든 기록이 저장되고 CSV로 내려받을 수 있습니다.</p>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>백업 · 초기화</h2>
+      <p class="hint" style="margin-top:0">기록은 이 기기(브라우저)에 저장됩니다. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지므로 가끔 백업해 두세요.</p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="backupBtn">백업 파일 저장</button>
+        <button class="btn" id="restoreBtn">백업 복원</button>
+      </div>
+      <input type="file" id="restoreFile" accept="application/json,.json" style="display:none">
+      <button class="btn block" id="installBtn" style="margin-top:8px; display:none">홈 화면에 앱으로 추가</button>
+      <button class="btn danger block" id="resetBtn" style="margin-top:8px">전체 초기화</button>
+      <p class="hint" id="storageInfo">-</p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button class="active" data-view="scan"><span class="ico">📶</span>출퇴근 찍기</button>
+  <button data-view="log"><span class="ico">📊</span>기록·집계</button>
+  <button data-view="admin"><span class="ico">👥</span>직원·설정</button>
+</nav>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------------- 기본 상수 ---------------- */
+var LS_KEY='syb_nfc_attendance_v1';
+var SHEET_URL='https://docs.google.com/spreadsheets/d/1SibVrFb161OvHEKxLpQbIaeYr_4XQ-6i1Jbq8Ml0y9g/edit';
+var COOLDOWN_MS=5000;
+
+var DEFAULTS={
+  version:1,
+  settings:{
+    company:'세영나벨',
+    workStart:'09:00',
+    sound:true,
+    vibrate:true,
+    wake:true,
+    webhook:'',
+    sheetUrl:SHEET_URL
+  },
+  employees:[
+    {id:'emp_park', name:'박대용', dept:'', uid:'', createdAt:'2026-12-15', active:true}
+  ],
+  records:[],
+  outbox:[]
+};
+
+/* ---------------- 유틸 ---------------- */
+function $(s,r){return (r||document).querySelector(s);}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function p2(n){return String(n).padStart(2,'0');}
+function dateKey(d){d=d||new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function timeKey(d){d=d||new Date();return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());}
+function monthKey(d){d=d||new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1);}
+function uid4(){
+  try{ if(window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID(); }catch(e){}
+  return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+}
+function normUid(s){return String(s==null?'':s).replace(/[^0-9a-zA-Z]/g,'').toUpperCase();}
+function prettyUid(s){
+  var n=normUid(s);
+  if(!n) return '';
+  return n.replace(/(.{2})/g,'$1:').replace(/:$/,'');
+}
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function fmtDateKR(d){
+  var w=['일','월','화','수','목','금','토'];
+  return d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+w[d.getDay()]+')';
+}
+function fmtDateShort(k){
+  var p=String(k).split('-');
+  if(p.length<3) return String(k);
+  return Number(p[1])+'월 '+Number(p[2])+'일';
+}
+function hFmt(ms){
+  var m=Math.round(ms/60000);
+  if(m<0) m=0;
+  var h=Math.floor(m/60), mm=m%60;
+  if(h===0) return mm+'분';
+  return h+'시간 '+(mm?mm+'분':'');
+}
+function hShort(ms){
+  var m=Math.round(ms/60000);
+  if(m<60) return m+'m';
+  return (Math.floor(m/60))+'h'+(m%60? ' '+(m%60)+'m':'');
+}
+function toast(msg){
+  var t=$('#toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t=setTimeout(function(){t.classList.remove('show');},2200);
+}
+
+/* ---------------- 상태 ---------------- */
+var state=null;
+
+function loadState(){
+  var raw=null;
+  try{ raw=localStorage.getItem(LS_KEY); }catch(e){}
+  if(!raw){
+    state=JSON.parse(JSON.stringify(DEFAULTS));
+    save();
+    return;
+  }
+  try{
+    var p=JSON.parse(raw);
+    state={
+      version:1,
+      settings:Object.assign({},DEFAULTS.settings,p&&p.settings?p.settings:{}),
+      employees:Array.isArray(p&&p.employees)?p.employees:[],
+      records:Array.isArray(p&&p.records)?p.records:[],
+      outbox:Array.isArray(p&&p.outbox)?p.outbox:[]
+    };
+  }catch(e){
+    state=JSON.parse(JSON.stringify(DEFAULTS));
+  }
+  if(!state.settings.sheetUrl) state.settings.sheetUrl=SHEET_URL;
+  if(!state.employees.length){
+    state.employees=[{id:'emp_park',name:'박대용',dept:'',uid:'',createdAt:dateKey(),active:true}];
+  }
+  // 오래된 기록의 ts 보정
+  for(var i=0;i<state.records.length;i++){
+    var r=state.records[i];
+    if(!r.ts && r.date && r.time){
+      var t=new Date(r.date+'T'+r.time).getTime();
+      if(!isNaN(t)) r.ts=t;
+    }
+    if(!r.id) r.id=uid4();
+  }
+  save();
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(state)); }
+  catch(e){ toast('저장 공간이 부족합니다'); }
+}
+
+/* ---------------- 소리 · 진동 ---------------- */
+var actx=null;
+function audioCtx(){
+  try{
+    if(!actx){
+      var C=window.AudioContext||window.webkitAudioContext;
+      if(!C) return null;
+      actx=new C();
+    }
+    if(actx.state==='suspended') actx.resume();
+    return actx;
+  }catch(e){ return null; }
+}
+function beep(kind){
+  if(!state.settings.sound) return;
+  var ac=audioCtx();
+  if(!ac) return;
+  var seq;
+  if(kind==='출근') seq=[[880,0],[1318,0.13]];
+  else if(kind==='퇴근') seq=[[700,0],[494,0.14]];
+  else if(kind==='start') seq=[[660,0],[990,0.1]];
+  else seq=[[300,0],[200,0.18]];
+  var now=ac.currentTime;
+  for(var i=0;i<seq.length;i++){
+    var f=seq[i][0], off=seq[i][1];
+    var o=ac.createOscillator(), g=ac.createGain();
+    o.type='sine';
+    o.frequency.setValueAtTime(f,now+off);
+    g.gain.setValueAtTime(0.0001,now+off);
+    g.gain.exponentialRampToValueAtTime(0.32,now+off+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,now+off+0.16);
+    o.connect(g); g.connect(ac.destination);
+    o.start(now+off); o.stop(now+off+0.2);
+  }
+}
+function vibrate(kind){
+  if(!state.settings.vibrate) return;
+  if(!navigator.vibrate) return;
+  var p;
+  if(kind==='출근') p=[60,50,130];
+  else if(kind==='퇴근') p=[90,60,90];
+  else if(kind==='start') p=[30];
+  else p=[200,80,200];
+  try{ navigator.vibrate(p); }catch(e){}
+}
+
+/* ---------------- 출퇴근 로직 ---------------- */
+function employeeById(id){
+  for(var i=0;i<state.employees.length;i++) if(state.employees[i].id===id) return state.employees[i];
+  return null;
+}
+function employeeByUid(uid){
+  var n=normUid(uid);
+  if(!n) return null;
+  for(var i=0;i<state.employees.length;i++){
+    var e=state.employees[i];
+    if(e.active && normUid(e.uid)===n) return e;
+  }
+  return null;
+}
+function recordsOf(empId,dk){
+  var out=[];
+  for(var i=0;i<state.records.length;i++){
+    var r=state.records[i];
+    if(r.empId===empId && r.date===dk) out.push(r);
+  }
+  out.sort(function(a,b){return (a.ts||0)-(b.ts||0);});
+  return out;
+}
+function decide(emp){
+  var list=recordsOf(emp.id,dateKey());
+  if(!list.length) return '출근';
+  var last=list[list.length-1];
+  return last.type==='출근' ? '퇴근' : 'DONE';
+}
+function commit(emp,type){
+  var d=new Date();
+  var rec={
+    id:uid4(),
+    date:dateKey(d),
+    time:timeKey(d),
+    ts:d.getTime(),
+    empId:emp.id,
+    name:emp.name,
+    dept:emp.dept||'',
+    uid:emp.uid||'',
+    type:type,
+    note:''
+  };
+  var start=state.settings.workStart||'';
+  if(type==='출근' && start && rec.time.slice(0,5)>start) rec.note='지각';
+  state.records.push(rec);
+  state.outbox.push(rec);
+  save();
+  showBanner(emp,rec);
+  beep(type);
+  vibrate(type);
+  renderScan();
+  renderLog();
+  flushOutbox();
+  return rec;
+}
+
+/* 5초 중복 방지 */
+var lastTap={};
+function passCooldown(key){
+  var now=Date.now();
+  if(now-(lastTap[key]||0)<COOLDOWN_MS) return false;
+  lastTap[key]=now;
+  return true;
+}
+
+var pendingUidEmp=null;   // 카드 등록 대기 중인 직원 id
+
+function handleUid(uid,source){
+  var n=normUid(uid);
+  if(!n) return;
+  if(!passCooldown('u:'+n)) return;
+  if(pendingUidEmp){
+    var target=employeeById(pendingUidEmp);
+    var clash=employeeByUid(n);
+    if(clash && clash.id!==pendingUidEmp){
+      pendingUidEmp=null; renderPending();
+      modal('이미 등록된 카드',
+        '<p class="hint">이 카드는 <b>'+esc(clash.name)+'</b> 님에게 이미 등록되어 있습니다.<br>그 직원의 카드를 지운 뒤 다시 등록해 주세요.</p>',
+        [{label:'확인',kind:'primary'}]);
+      return;
+    }
+    if(target){
+      target.uid=n;
+      save();
+      pendingUidEmp=null;
+      renderPending(); renderAdmin(); renderScan();
+      bannerText('카드 등록 완료','in',esc(target.name)+' 님',esc(prettyUid(n)),'');
+      beep('출근'); vibrate('출근');
+      toast(target.name+' 님 카드가 등록되었습니다');
+    }
+    return;
+  }
+  var emp=employeeByUid(n);
+  if(!emp){ openRegister(uid); return; }
+  handleEmployee(emp);
+}
+
+function handleEmployee(emp){
+  if(!passCooldown('e:'+emp.id)) return;
+  var act=decide(emp);
+  if(act==='DONE'){ openAlreadyDone(emp); return; }
+  commit(emp,act);
+}
+
+/* ---------------- 배너 ---------------- */
+var bannerTimer=null;
+function bannerText(big,cls,name,type,time,note){
+  var el=$('#banner');
+  el.className='banner'+(cls?(' '+cls):'');
+  var html='<div class="b-name">'+name+'</div>';
+  if(type) html+='<div class="b-type">'+type+'</div>';
+  if(time) html+='<div class="b-time">'+time+'</div>';
+  if(note) html+='<div class="b-note">'+note+'</div>';
+  el.innerHTML=html;
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(function(){ el.classList.add('stale'); },16000);
+}
+function showBanner(emp,rec){
+  var cls=rec.type==='출근'?'in':'out';
+  bannerText('',cls,esc(emp.name)+' 님',esc(rec.type)+' 완료',rec.time,rec.note?esc(rec.note):'');
+}
+
+/* ---------------- NFC ---------------- */
+var ndef=null, scanning=false, wakeLock=null;
+
+function nfcSupported(){ return 'NDEFReader' in window; }
+
+function setPill(cls,text){
+  var p=$('#nfcPill');
+  p.className='pill '+cls;
+  $('#nfcPillText').textContent=text;
+}
+function updateNfcUI(){
+  var btn=$('#scanBtn');
+  if(!nfcSupported()){
+    setPill('warn','이 브라우저는 NFC를 지원하지 않습니다');
+    btn.textContent='수동 기록을 사용하세요';
+    btn.classList.add('stop');
+    btn.disabled=true;
+    $('#scanHint').textContent='안드로이드 크롬(HTTPS)에서 NFC를 지원합니다. 아래 수동 기록으로도 사용할 수 있습니다.';
+    var mb=$('#manualBox');
+    if(mb) mb.open=true;
+    return;
+  }
+  if(scanning){
+    setPill('on','NFC 스캔 중 · 카드를 대 주세요');
+    btn.textContent='스캔 중지';
+    btn.classList.add('stop');
+    btn.disabled=false;
+    $('#scanHint').textContent='직원 카드를 기기 뒷면(카메라 근처)에 대면 자동으로 기록됩니다.';
+  }else{
+    setPill('idle','NFC 대기 중지됨');
+    btn.textContent='NFC 스캔 시작';
+    btn.classList.remove('stop');
+    btn.disabled=false;
+    $('#scanHint').textContent='버튼을 누른 뒤 직원 카드를 기기 뒷면에 대면 자동으로 기록됩니다.';
+  }
+}
+function stopNFC(){
+  scanning=false;
+  try{ if(ndef) ndef.onreading=null; }catch(e){}
+  ndef=null;
+  releaseWake();
+  updateNfcUI();
+}
+async function startNFC(){
+  if(!nfcSupported()){ updateNfcUI(); return; }
+  if(scanning){ stopNFC(); return; }
+  try{
+    ndef=new NDEFReader();
+    await ndef.scan();
+    ndef.onreading=function(ev){
+      var sn=ev.serialNumber||'';
+      handleUid(sn,'nfc');
+    };
+    ndef.onreadingerror=function(){
+      setPill('err','카드를 읽지 못했습니다 · 다시 대 주세요');
+      beep('err');
+      setTimeout(updateNfcUI,1600);
+    };
+    scanning=true;
+    updateNfcUI();
+    beep('start'); vibrate('start');
+    requestWake();
+  }catch(err){
+    scanning=false;
+    updateNfcUI();
+    var nm=(err&&err.name)?err.name:'';
+    var msg='NFC를 시작하지 못했습니다.';
+    if(nm==='NotAllowedError') msg='NFC 권한이 거부되었습니다. Chrome 주소창 왼쪽 자물쇠 → 권한에서 NFC를 허용한 뒤 다시 시도해 주세요.';
+    else if(nm==='NotSupportedError') msg='이 기기는 NFC를 지원하지 않거나, 폰 설정에서 NFC가 꺼져 있습니다. NFC를 켜고 다시 시도해 주세요.';
+    else if(nm==='NotReadableError') msg='NFC를 읽을 수 없습니다. 다른 앱이 NFC를 쓰고 있지 않은지 확인해 주세요.';
+    else if(nm==='AbortError') msg='스캔이 중단되었습니다. 다시 시도해 주세요.';
+    modal('NFC를 켤 수 없습니다',
+      '<p class="hint">'+esc(msg)+'</p><p class="hint">안드로이드 크롬에서 <b>https://</b> 주소로 열었는지도 확인해 주세요. 아래 수동 기록은 그대로 쓸 수 있습니다.</p>',
+      [{label:'확인',kind:'primary',onClick:function(){ var mb=$('#manualBox'); if(mb) mb.open=true; }}]);
+  }
+}
+async function requestWake(){
+  if(!state.settings.wake) return;
+  if(!('wakeLock' in navigator)) return;
+  if(wakeLock) return;
+  try{
+    wakeLock=await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release',function(){ wakeLock=null; });
+  }catch(e){ wakeLock=null; }
+}
+function releaseWake(){
+  try{ if(wakeLock){ wakeLock.release(); wakeLock=null; } }catch(e){}
+}
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden && scanning) requestWake();
+});
+
+/* ---------------- 스캔 탭 렌더 ---------------- */
+function renderScan(){
+  var dk=dateKey();
+  var inSet={}, outSet={}, i, r;
+  for(i=0;i<state.records.length;i++){
+    r=state.records[i];
+    if(r.date!==dk) continue;
+    if(r.type==='출근') inSet[r.empId]=1;
+    if(r.type==='퇴근') outSet[r.empId]=1;
+  }
+  var actives=state.employees.filter(function(e){return e.active;});
+  var inN=0, outN=0;
+  for(i=0;i<actives.length;i++){ if(inSet[actives[i].id]) inN++; if(outSet[actives[i].id]) outN++; }
+  $('#stTodayIn').textContent=String(inN);
+  $('#stTodayOut').textContent=String(outN);
+  $('#stEmp').textContent=String(actives.length);
+
+  // 최근 5건
+  var recs=state.records.slice().sort(function(a,b){return (b.ts||0)-(a.ts||0);}).slice(0,5);
+  var box=$('#recentList');
+  $('#recentCount').textContent=state.records.length? (state.records.length+'건 누적') : '';
+  if(!recs.length){ box.innerHTML='<div class="empty">아직 기록이 없습니다.</div>'; }
+  else{
+    var html='';
+    for(i=0;i<recs.length;i++){
+      r=recs[i];
+      var isToday=(r.date===dk);
+      html+='<div class="rec">'+
+        '<div class="t">'+esc(r.time)+'</div>'+
+        '<div class="n">'+esc(r.name)+
+          (isToday?'':' <small style="color:#94a3b8;font-weight:700">'+esc(fmtDateShort(r.date))+'</small>')+
+        '</div>'+
+        (r.note?'<span class="tag late">'+esc(r.note)+'</span>':'')+
+        '<span class="tag '+(r.type==='출근'?'in':'out')+'">'+esc(r.type)+'</span>'+
+      '</div>';
+    }
+    box.innerHTML=html;
+  }
+  renderQuick();
+}
+function renderQuick(){
+  var box=$('#quickGrid');
+  var actives=state.employees.filter(function(e){return e.active;});
+  if(!actives.length){ box.innerHTML='<p class="hint" style="margin:0">직원을 먼저 등록해 주세요.</p>'; return; }
+  var html='';
+  for(var i=0;i<actives.length;i++){
+    var e=actives[i];
+    html+='<button class="btn sm" data-quick="'+esc(e.id)+'" style="min-width:96px; flex:1">'+esc(e.name)+'</button>';
+  }
+  box.innerHTML=html;
+}
+function renderPending(){
+  var bar=$('#pendingBar');
+  if(pendingUidEmp){
+    var e=employeeById(pendingUidEmp);
+    $('#pendingText').textContent=(e?e.name+' 님' : '')+' 카드를 지금 대 주세요';
+    bar.classList.add('show');
+  }else{
+    bar.classList.remove('show');
+  }
+}
+
+/* ---------------- 모달 ---------------- */
+function modal(title,bodyHTML,actions,after){
+  $('#modalTitle').textContent=title;
+  $('#modalBody').innerHTML=bodyHTML;
+  var act=$('#modalActions');
+  act.innerHTML='';
+  var list=actions||[{label:'닫기',kind:''}];
+  list.forEach(function(a){
+    var b=document.createElement('button');
+    b.className='btn '+(a.kind||'');
+    b.textContent=a.label;
+    b.addEventListener('click',function(){
+      var keep=false;
+      if(typeof a.onClick==='function'){
+        try{ keep=(a.onClick()===false); }catch(e){ keep=false; }
+      }
+      if(!keep) closeModal();
+    });
+    act.appendChild(b);
+  });
+  $('#modal').classList.add('open');
+  if(typeof after==='function') setTimeout(after,60);
+}
+function closeModal(){ $('#modal').classList.remove('open'); }
+$('#modal').addEventListener('click',function(e){ if(e.target.id==='modal') closeModal(); });
+
+function openRegister(uid){
+  var free=state.employees.filter(function(e){return e.active && !normUid(e.uid);});
+  var opts=free.map(function(e){ return '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>'; }).join('');
+  var body=
+    '<p class="hint">등록되지 않은 카드입니다. 이름을 입력하면 바로 등록하고 오늘 출근으로 기록합니다.</p>'+
+    '<div class="uidbox">'+esc(prettyUid(uid))+'</div>'+
+    '<label class="field"><span>이름</span><input type="text" id="regName" placeholder="예: 김민수" autocomplete="off"></label>'+
+    '<label class="field"><span>직책/부서 (선택)</span><input type="text" id="regDept" placeholder="예: 생산팀" autocomplete="off"></label>'+
+    (opts? '<label class="field"><span>또는 기존 직원 카드로 연결</span><select id="regExisting"><option value="">— 새 직원으로 등록 —</option>'+opts+'</select></label>':'');
+  modal('새 카드 등록',body,[
+    {label:'등록하고 기록',kind:'primary',onClick:function(){
+      var sel=$('#regExisting');
+      if(sel && sel.value){
+        var emp=employeeById(sel.value);
+        if(!emp) return false;
+        emp.uid=normUid(uid);
+        save(); renderAdmin(); renderScan();
+        var act=decide(emp);
+        if(act==='DONE'){ setTimeout(function(){openAlreadyDone(emp);},120); }
+        else commit(emp,act);
+        return true;
+      }
+      var nameEl=$('#regName');
+      var name=(nameEl?nameEl.value:'').trim();
+      if(!name){ toast('이름을 입력해 주세요'); if(nameEl) nameEl.focus(); return false; }
+      var deptEl=$('#regDept');
+      var emp2={
+        id:'emp_'+uid4().slice(0,8),
+        name:name,
+        dept:(deptEl?deptEl.value:'').trim(),
+        uid:normUid(uid),
+        createdAt:dateKey(),
+        active:true
+      };
+      state.employees.push(emp2);
+      save(); renderAdmin(); renderScan();
+      var act2=decide(emp2);
+      if(act2==='DONE'){ setTimeout(function(){openAlreadyDone(emp2);},120); }
+      else commit(emp2,act2);
+      return true;
+    }},
+    {label:'취소',kind:''}
+  ],function(){ var el=$('#regName'); if(el) el.focus(); });
+}
+
+function openAlreadyDone(emp){
+  var list=recordsOf(emp.id,dateKey());
+  var lines='';
+  for(var i=0;i<list.length;i++){
+    var r=list[i];
+    lines+='<div class="rec"><div class="t">'+esc(r.time)+'</div><div class="n">'+esc(r.type)+'</div></div>';
+  }
+  modal('오늘 기록 완료',
+    '<p class="hint"><b>'+esc(emp.name)+'</b> 님은 오늘 출근·퇴근이 모두 기록되어 있습니다.</p>'+
+    '<div style="margin:10px 0">'+lines+'</div>'+
+    '<p class="hint">추가로 기록할까요? (재입실·추가 근무)</p>',
+    [
+      {label:'출근 추가 (재입실)',kind:'',onClick:function(){ commit(emp,'출근'); }},
+      {label:'퇴근 추가',kind:'primary',onClick:function(){ commit(emp,'퇴근'); }},
+      {label:'닫기',kind:''}
+    ]);
+}
+
+function openEmployeeEdit(emp){
+  var isNew=!emp;
+  var e=emp||{id:'',name:'',dept:'',uid:'',active:true};
+  var body=
+    '<label class="field"><span>이름</span><input type="text" id="edName" value="'+esc(e.name)+'" autocomplete="off"></label>'+
+    '<label class="field"><span>직책/부서</span><input type="text" id="edDept" value="'+esc(e.dept||'')+'" autocomplete="off"></label>'+
+    '<label class="field"><span>NFC UID</span><input type="text" id="edUid" value="'+esc(prettyUid(e.uid))+'" readonly placeholder="등록된 카드 없음" style="background:#f8fafc;letter-spacing:.05em"></label>'+
+    '<div class="row"><button class="btn" id="edCapture">카드 다시 찍기</button>'+
+      '<button class="btn" id="edClearUid">UID 지우기</button></div>'+
+    '<label class="field" style="margin-top:10px"><span>상태</span><select id="edActive">'+
+      '<option value="1"'+((e.active!==false)?' selected':'')+'>사용</option>'+
+      '<option value="0"'+((e.active===false)?' selected':'')+'>중지 (명단에서 숨김)</option></select></label>';
+  var actions=[
+    {label:'저장',kind:'primary',onClick:function(){
+      var nm=($('#edName').value||'').trim();
+      if(!nm){ toast('이름을 입력해 주세요'); return false; }
+      var dept=($('#edDept').value||'').trim();
+      var active=($('#edActive').value==='1');
+      var uidStr=normUid($('#edUid').value);
+      if(emp){ emp.name=nm; emp.dept=dept; emp.active=active; emp.uid=uidStr; }
+      else{
+        state.employees.push({id:'emp_'+uid4().slice(0,8),name:nm,dept:dept,uid:uidStr,createdAt:dateKey(),active:active});
+      }
+      save(); renderAdmin(); renderScan(); toast('저장했습니다');
+    }},
+    {label:'닫기',kind:''}
+  ];
+  if(emp){
+    actions.push({label:'삭제',kind:'danger',onClick:function(){
+      modal('직원 삭제','<p class="hint"><b>'+esc(emp.name)+'</b> 님을 명단에서 삭제할까요?<br>이미 찍힌 출퇴근 기록은 그대로 남습니다.</p>',[
+        {label:'삭제',kind:'danger',onClick:function(){
+          state.employees=state.employees.filter(function(x){return x.id!==emp.id;});
+          save(); renderAdmin(); renderScan(); toast('삭제했습니다');
+        }},
+        {label:'취소',kind:''}
+      ]);
+    }});
+  }
+  modal(isNew?'직원 추가':'직원 수정',body,actions);
+  var cap=$('#edCapture');
+  if(cap) cap.addEventListener('click',function(){
+    if(!emp){ toast('먼저 저장한 뒤 카드를 등록해 주세요'); return; }
+    // 편집 내용을 먼저 반영
+    emp.name=($('#edName').value||emp.name).trim()||emp.name;
+    emp.dept=($('#edDept').value||'').trim();
+    save();
+    pendingUidEmp=emp.id;
+    closeModal(); renderPending(); renderAdmin();
+    bannerText('','','카드를 대 주세요',esc(emp.name)+' 님','','');
+    toast(emp.name+' 님 카드를 기기에 대 주세요');
+    if(!scanning && nfcSupported()) startNFC();
+  });
+  var clr=$('#edClearUid');
+  if(clr) clr.addEventListener('click',function(){
+    var f=$('#edUid'); if(f) f.value='';
+  });
+}
+
+function openManualRecord(){
+  var opts=state.employees.map(function(e){ return '<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>'; }).join('');
+  if(!opts){ toast('직원을 먼저 등록해 주세요'); return; }
+  var body=
+    '<label class="field"><span>직원</span><select id="mrEmp">'+opts+'</select></label>'+
+    '<label class="field"><span>날짜</span><input type="date" id="mrDate" value="'+esc(dateKey())+'"></label>'+
+    '<label class="field"><span>구분</span><select id="mrType"><option value="출근">출근</option><option value="퇴근">퇴근</option></select></label>'+
+    '<label class="field"><span>시각</span><input type="time" id="mrTime" value="'+esc(timeKey().slice(0,5))+'"></label>'+
+    '<label class="field"><span>비고 (선택)</span><input type="text" id="mrNote" placeholder="예: 카드 미지참"></label>';
+  modal('기록 직접 추가',body,[
+    {label:'추가',kind:'primary',onClick:function(){
+      var emp=employeeById($('#mrEmp').value);
+      if(!emp){ toast('직원을 선택해 주세요'); return false; }
+      var dk=$('#mrDate').value||dateKey();
+      var tm=$('#mrTime').value||'09:00';
+      if(tm.length===5) tm=tm+':00';
+      var ts=new Date(dk+'T'+tm).getTime();
+      if(isNaN(ts)) ts=Date.now();
+      var rec={
+        id:uid4(), date:dk, time:tm, ts:ts,
+        empId:emp.id, name:emp.name, dept:emp.dept||'', uid:emp.uid||'',
+        type:$('#mrType').value, note:($('#mrNote').value||'').trim()
+      };
+      state.records.push(rec); state.outbox.push(rec);
+      save(); renderScan(); renderLog(); flushOutbox();
+      toast('기록을 추가했습니다');
+    }},
+    {label:'취소',kind:''}
+  ]);
+}
+
+/* ---------------- 기록·집계 ---------------- */
+var logMonth=monthKey();
+
+function workOf(empId,dk){
+  var list=recordsOf(empId,dk);
+  var ms=0, start=null;
+  for(var i=0;i<list.length;i++){
+    var r=list[i];
+    if(r.type==='출근'){ if(start===null) start=r.ts||0; }
+    else if(r.type==='퇴근'){ if(start!==null){ ms+=((r.ts||0)-start); start=null; } }
+  }
+  return {ms:ms, open:(start!==null)};
+}
+
+function renderLog(){
+  var sel=$('#logMonth');
+  if(sel.value!==logMonth) sel.value=logMonth;
+
+  var recs=state.records.filter(function(r){return String(r.date).slice(0,7)===logMonth;});
+  recs.sort(function(a,b){return (a.ts||0)-(b.ts||0);});
+
+  // 직원별 집계
+  var days={}, hours={}, openDays={}, i, r;
+  for(i=0;i<recs.length;i++){
+    r=recs[i];
+    var k=r.empId+'|'+r.date;
+    if(!days[k]){ days[k]=1; }
+    var w=workOf(r.empId,r.date);
+    hours[k]=w.ms;
+    if(w.open) openDays[k]=1;
+  }
+  var empAgg={};
+  var keys=Object.keys(days);
+  for(i=0;i<keys.length;i++){
+    var kk=keys[i];
+    var parts=kk.split('|');
+    var eid=parts[0];
+    if(!empAgg[eid]) empAgg[eid]={days:0,ms:0,open:0};
+    empAgg[eid].days+=1;
+    empAgg[eid].ms+=hours[kk]||0;
+    if(openDays[kk]) empAgg[eid].open+=1;
+  }
+  var totalMs=0, totalDays=0, eids=Object.keys(empAgg);
+  for(i=0;i<eids.length;i++){ totalMs+=empAgg[eids[i]].ms; totalDays+=empAgg[eids[i]].days; }
+  $('#sumHours').textContent=hShort(totalMs)+'';
+  $('#sumDays').textContent=String(totalDays);
+  $('#sumAvg').textContent=totalDays? hShort(totalMs/totalDays) : '0h';
+
+  // 표
+  var tb=$('#monthTable').querySelector('tbody');
+  if(!eids.length){
+    tb.innerHTML='<tr><td colspan="5" class="empty">기록이 없습니다.</td></tr>';
+  }else{
+    eids.sort(function(a,b){return empAgg[b].ms-empAgg[a].ms;});
+    var rows='';
+    for(i=0;i<eids.length;i++){
+      var id=eids[i], a=empAgg[id];
+      var emp=employeeById(id);
+      var nm=emp? emp.name : (recs.filter(function(x){return x.empId===id;})[0]||{}).name || '알 수 없음';
+      rows+='<tr><td class="name">'+esc(nm)+'</td><td>'+a.days+'</td><td>'+hFmt(a.ms)+'</td><td>'+
+        hFmt(a.days? a.ms/a.days:0)+'</td><td>'+(a.open? '<span class="tag late">'+a.open+'</span>':'')+'</td></tr>';
+    }
+    tb.innerHTML=rows;
+  }
+
+  // 일자별
+  var byDate={};
+  for(i=0;i<recs.length;i++){
+    r=recs[i];
+    if(!byDate[r.date]) byDate[r.date]=[];
+    byDate[r.date].push(r);
+  }
+  var dates=Object.keys(byDate).sort().reverse();
+  $('#logCount').textContent=recs.length? recs.length+'건' : '';
+  var box=$('#dayList');
+  if(!dates.length){ box.innerHTML='<div class="empty">'+esc(logMonth)+' 기록이 없습니다.</div>'; }
+  else{
+    var html='';
+    for(i=0;i<dates.length;i++){
+      var dk=dates[i];
+      var list=byDate[dk];
+      html+='<div class="daygroup"><h3>'+esc(fmtDateShort(dk))+' <em>'+list.length+'건</em></h3>';
+      for(var j=0;j<list.length;j++){
+        var rr=list[j];
+        html+='<div class="rec">'+
+          '<div class="t">'+esc(rr.time)+'</div>'+
+          '<div class="n">'+esc(rr.name)+'</div>'+
+          (rr.note? '<span class="tag late">'+esc(rr.note)+'</span>':'')+
+          '<span class="tag '+(rr.type==='출근'?'in':'out')+'">'+esc(rr.type)+'</span>'+
+          '<button class="btn sm" data-del="'+esc(rr.id)+'" style="min-height:30px;padding:0 8px">삭제</button>'+
+        '</div>';
+      }
+      html+='</div>';
+    }
+    box.innerHTML=html;
+  }
+  renderSyncState();
+}
+
+function csvCell(v){
+  var s=String(v==null?'':v);
+  if(/[",\n\r]/.test(s)) return '"'+s.replace(/"/g,'""')+'"';
+  return s;
+}
+function downloadCSV(scope){
+  var rows;
+  if(scope==='month') rows=state.records.filter(function(r){return String(r.date).slice(0,7)===logMonth;});
+  else rows=state.records.slice();
+  if(!rows.length){ toast('내려받을 기록이 없습니다'); return; }
+  rows.sort(function(a,b){return (a.ts||0)-(b.ts||0);});
+  var lines=['날짜,이름,부서,NFC_UID,구분,시각,비고'];
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    var emp=employeeById(r.empId);
+    var dept=r.dept||(emp?emp.dept:'')||'';
+    var uidv=r.uid||(emp?emp.uid:'')||'';
+    lines.push([r.date,r.name,dept,uidv?prettyUid(uidv):'',r.type,r.time,r.note||''].map(csvCell).join(','));
+  }
+  var csv='\uFEFF'+lines.join('\r\n');
+  saveBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'출퇴근_'+(scope==='month'?logMonth:'전체')+'.csv');
+  toast('CSV 파일을 저장했습니다');
+}
+function saveBlob(blob,filename){
+  var a=document.createElement('a');
+  var url=URL.createObjectURL(blob);
+  a.href=url; a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); },1200);
+}
+
+/* ---------------- 구글 시트 웹훅 ---------------- */
+var syncing=false;
+function flushOutbox(){
+  var url=(state.settings.webhook||'').trim();
+  if(!url || !state.outbox.length){ renderSyncState(); return; }
+  if(syncing) return;
+  syncing=true;
+  var queue=state.outbox.slice();
+  var remain=[];
+  var idx=0;
+  function next(){
+    if(idx>=queue.length){
+      state.outbox=remain.concat(state.outbox.slice(queue.length));
+      save();
+      syncing=false;
+      renderSyncState();
+      return;
+    }
+    var rec=queue[idx++];
+    var payload={
+      date:rec.date, name:rec.name, dept:rec.dept||'', uid:rec.uid?prettyUid(rec.uid):'',
+      type:rec.type, time:rec.time, note:rec.note||'', empId:rec.empId
+    };
+    try{
+      fetch(url,{
+        method:'POST',
+        mode:'no-cors',
+        headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify(payload)
+      }).then(function(){
+        next();
+      })['catch'](function(){
+        remain.push(rec);
+        next();
+      });
+    }catch(e){
+      remain.push(rec);
+      next();
+    }
+  }
+  next();
+}
+function renderSyncState(){
+  var el=$('#syncState');
+  if(!el) return;
+  var url=(state.settings.webhook||'').trim();
+  if(!url){ el.textContent='웹훅 미설정 · 이 기기에만 저장 중'+(state.outbox.length?(' (대기 '+state.outbox.length+'건)'):''); return; }
+  el.textContent='시트 연동됨 · 대기 '+state.outbox.length+'건';
+}
+
+/* ---------------- 직원·설정 렌더 ---------------- */
+function renderAdmin(){
+  var box=$('#empList');
+  var actives=state.employees.filter(function(e){return e.active;});
+  $('#empCount').textContent=state.employees.length+'명';
+  if(!state.employees.length){ box.innerHTML='<div class="empty">등록된 직원이 없습니다.</div>'; }
+  else{
+    var html='';
+    state.employees.forEach(function(e){
+      var initial=e.name?e.name.slice(0,1):'?';
+      var uidTxt=normUid(e.uid)? prettyUid(e.uid) : '카드 미등록';
+      html+='<div class="emp">'+
+        '<div class="avatar">'+esc(initial)+'</div>'+
+        '<div class="info"><b>'+esc(e.name)+(e.active===false?' <small style="color:#b91c1c">(중지)</small>':'')+'</b>'+
+          '<small>'+esc(e.dept||'부서 미지정')+' · '+esc(uidTxt)+'</small></div>'+
+        '<button class="btn sm" data-edit="'+esc(e.id)+'">수정</button>'+
+      '</div>';
+    });
+    box.innerHTML=html;
+  }
+  $('#brandCompany').textContent=state.settings.company||'세영나벨';
+  $('#setCompany').value=state.settings.company||'';
+  $('#setWorkStart').value=state.settings.workStart||'';
+  $('#setSheetUrl').value=state.settings.sheetUrl||'';
+  $('#setWebhook').value=state.settings.webhook||'';
+  $('#setSound').textContent='효과음: '+(state.settings.sound?'켜짐':'꺼짐');
+  $('#setVibe').textContent='진동: '+(state.settings.vibrate?'켜짐':'꺼짐');
+  $('#setWake').textContent='화면 켜둠: '+(state.settings.wake?'켜짐':'꺼짐');
+  $('#storageInfo').textContent='저장된 기록 '+state.records.length+'건 · 직원 '+state.employees.length+'명';
+  renderSyncState();
+}
+
+/* ---------------- Apps Script 안내 코드 ---------------- */
+function scriptCode(){
+  var sheet=(state.settings.sheetUrl||SHEET_URL).match(/\/d\/([a-zA-Z0-9-_]+)/);
+  var sid=sheet? sheet[1] : '시트_ID';
+  return [
+    '// 세영나벨 NFC 출퇴근 · 구글 시트 자동 기록',
+    '// 1) 이 코드를 시트의 확장 프로그램 > Apps Script 에 붙여넣고 저장',
+    '// 2) 배포 > 새 배포 > 웹 앱 (실행: 나 / 액세스: 모든 사용자)',
+    '// 3) 나온 웹 앱 URL 을 출퇴근 앱 설정의 "웹훅 URL" 에 붙여넣기',
+    '',
+    "var SHEET_ID = '"+sid+"';",
+    "var TAB = '출퇴근기록';",
+    '',
+    'function doPost(e) {',
+    '  try {',
+    '    var d = JSON.parse(e.postData.contents);',
+    '    if (d.type === "ping") return out_( {ok:true, ping:true} );',
+    '    var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);',
+    '    sh.appendRow([ d.date, d.name, d.uid, d.type, d.time, d.note || "" ]);',
+    '    return out_( {ok:true} );',
+    '  } catch (err) {',
+    '    return out_( {ok:false, error:String(err)} );',
+    '  }',
+    '}',
+    '',
+    'function doGet(e) {',
+    '  return out_( {ok:true, alive:true} );',
+    '}',
+    '',
+    'function out_(o) {',
+    '  return ContentService.createTextOutput(JSON.stringify(o))',
+    '    .setMimeType(ContentService.MimeType.JSON);',
+    '}'
+  ].join('\n');
+}
+
+/* ---------------- 이벤트 연결 ---------------- */
+function bind(){
+  // 탭 전환
+  $$('.tabbar button').forEach(function(b){
+    b.addEventListener('click',function(){
+      var v=b.getAttribute('data-view');
+      $$('.tabbar button').forEach(function(x){ x.classList.toggle('active',x===b); });
+      $$('.view').forEach(function(s){ s.classList.toggle('active',s.id==='view-'+v); });
+      if(v==='log') renderLog();
+      if(v==='admin') renderAdmin();
+      window.scrollTo(0,0);
+    });
+  });
+
+  // 스캔
+  $('#scanBtn').addEventListener('click',function(){
+    audioCtx();
+    startNFC();
+  });
+  $('#manualGo').addEventListener('click',function(){
+    var v=($('#manualUid').value||'').trim();
+    if(!v){ toast('UID를 입력해 주세요'); return; }
+    audioCtx();
+    handleUid(v,'manual');
+    $('#manualUid').value='';
+  });
+  $('#manualUid').addEventListener('keydown',function(e){
+    if(e.key==='Enter'){ e.preventDefault(); $('#manualGo').click(); }
+  });
+  $('#quickGrid').addEventListener('click',function(e){
+    var b=e.target.closest('[data-quick]');
+    if(!b) return;
+    var emp=employeeById(b.getAttribute('data-quick'));
+    if(!emp) return;
+    audioCtx();
+    handleEmployee(emp);
+  });
+  $('#pendingCancel').addEventListener('click',function(){
+    pendingUidEmp=null; renderPending(); toast('카드 등록을 취소했습니다');
+  });
+
+  // 기록
+  $('#logMonth').addEventListener('change',function(){
+    logMonth=$('#logMonth').value||monthKey();
+    renderLog();
+  });
+  $('#dayList').addEventListener('click',function(e){
+    var b=e.target.closest('[data-del]');
+    if(!b) return;
+    var id=b.getAttribute('data-del');
+    var rec=null;
+    for(var i=0;i<state.records.length;i++) if(state.records[i].id===id) rec=state.records[i];
+    if(!rec) return;
+    modal('기록 삭제','<p class="hint"><b>'+esc(rec.date)+' '+esc(rec.time)+' '+esc(rec.name)+' '+esc(rec.type)+'</b> 기록을 삭제할까요?</p>',[
+      {label:'삭제',kind:'danger',onClick:function(){
+        state.records=state.records.filter(function(x){return x.id!==id;});
+        save(); renderScan(); renderLog(); toast('삭제했습니다');
+      }},
+      {label:'취소',kind:''}
+    ]);
+  });
+  $('#csvMonth').addEventListener('click',function(){ downloadCSV('month'); });
+  $('#csvAll').addEventListener('click',function(){ downloadCSV('all'); });
+  $('#addManualBtn').addEventListener('click',openManualRecord);
+
+  // 직원
+  $('#addEmpBtn').addEventListener('click',function(){
+    var nm=($('#newName').value||'').trim();
+    if(!nm){ toast('이름을 입력해 주세요'); $('#newName').focus(); return; }
+    var dept=($('#newDept').value||'').trim();
+    state.employees.push({id:'emp_'+uid4().slice(0,8),name:nm,dept:dept,uid:'',createdAt:dateKey(),active:true});
+    $('#newName').value=''; $('#newDept').value='';
+    save(); renderAdmin(); renderScan(); toast(nm+' 님을 추가했습니다');
+  });
+  $('#empList').addEventListener('click',function(e){
+    var b=e.target.closest('[data-edit]');
+    if(!b) return;
+    var emp=employeeById(b.getAttribute('data-edit'));
+    if(emp) openEmployeeEdit(emp);
+  });
+
+  // 설정
+  $('#setCompany').addEventListener('change',function(){
+    state.settings.company=$('#setCompany').value.trim()||'세영나벨';
+    save(); renderAdmin();
+  });
+  $('#setWorkStart').addEventListener('change',function(){
+    state.settings.workStart=$('#setWorkStart').value;
+    save();
+  });
+  $('#setSheetUrl').addEventListener('change',function(){
+    state.settings.sheetUrl=$('#setSheetUrl').value.trim();
+    save(); $('#scriptCode').value=scriptCode();
+  });
+  $('#setWebhook').addEventListener('change',function(){
+    state.settings.webhook=$('#setWebhook').value.trim();
+    save(); renderSyncState(); flushOutbox();
+  });
+  $('#setSound').addEventListener('click',function(){
+    state.settings.sound=!state.settings.sound; save(); renderAdmin();
+    if(state.settings.sound){ audioCtx(); beep('출근'); }
+  });
+  $('#setVibe').addEventListener('click',function(){
+    state.settings.vibrate=!state.settings.vibrate; save(); renderAdmin();
+    vibrate('출근');
+  });
+  $('#setWake').addEventListener('click',function(){
+    state.settings.wake=!state.settings.wake; save(); renderAdmin();
+    if(!state.settings.wake) releaseWake(); else requestWake();
+  });
+
+  $('#webhookTest').addEventListener('click',function(){
+    var url=(state.settings.webhook||'').trim();
+    if(!url){ toast('웹훅 URL을 먼저 입력해 주세요'); return; }
+    try{
+      fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'ping'})})
+        .then(function(){ toast('전송했습니다 · 시트에 행이 생기는지 확인해 주세요'); })
+        ['catch'](function(){ toast('전송 실패 · URL과 배포 설정을 확인해 주세요'); });
+    }catch(e){ toast('전송 실패 · URL을 확인해 주세요'); }
+  });
+  $('#openSheet').addEventListener('click',function(){
+    var u=(state.settings.sheetUrl||SHEET_URL).trim();
+    if(!u){ toast('시트 주소가 없습니다'); return; }
+    window.open(u,'_blank');
+  });
+  $('#retrySync').addEventListener('click',function(){
+    flushOutbox();
+    toast('대기 중인 기록을 전송합니다');
+  });
+  $('#copyScript').addEventListener('click',function(){
+    var ta=$('#scriptCode');
+    ta.select(); ta.setSelectionRange(0,999999);
+    var ok=false;
+    try{ ok=document.execCommand('copy'); }catch(e){}
+    if(ok) toast('복사했습니다');
+    else if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(ta.value).then(function(){ toast('복사했습니다'); })['catch'](function(){ toast('길게 눌러 복사해 주세요'); });
+    } else toast('길게 눌러 복사해 주세요');
+  });
+
+  // 백업 · 복원 · 초기화
+  $('#backupBtn').addEventListener('click',function(){
+    var data=JSON.stringify({app:'syb-nfc-attendance',exportedAt:new Date().toISOString(),state:state},null,2);
+    saveBlob(new Blob([data],{type:'application/json'}),'출퇴근백업_'+dateKey()+'.json');
+    toast('백업 파일을 저장했습니다');
+  });
+  $('#restoreBtn').addEventListener('click',function(){ $('#restoreFile').click(); });
+  $('#restoreFile').addEventListener('change',function(e){
+    var f=e.target.files&&e.target.files[0];
+    if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var p=JSON.parse(String(rd.result));
+        var inc=p&&p.state? p.state : p;
+        if(!inc || !Array.isArray(inc.records) || !Array.isArray(inc.employees)) throw new Error('형식');
+        modal('백업 복원',
+          '<p class="hint">직원 <b>'+inc.employees.length+'명</b>, 기록 <b>'+inc.records.length+'건</b>을 불러옵니다.<br>지금 이 기기의 데이터는 백업 파일 내용으로 바뀝니다.</p>',
+          [
+            {label:'복원',kind:'primary',onClick:function(){
+              state={
+                version:1,
+                settings:Object.assign({},DEFAULTS.settings,inc.settings||{}),
+                employees:inc.employees,
+                records:inc.records,
+                outbox:[]
+              };
+              save(); renderAll(); toast('복원했습니다');
+            }},
+            {label:'취소',kind:''}
+          ]);
+      }catch(err){ toast('백업 파일을 읽을 수 없습니다'); }
+      e.target.value='';
+    };
+    rd.readAsText(f);
+  });
+  $('#resetBtn').addEventListener('click',function(){
+    modal('전체 초기화',
+      '<p class="hint">직원 명단과 모든 출퇴근 기록이 이 기기에서 삭제됩니다.<br>구글 시트에 이미 기록된 내용은 그대로 남습니다.<br><br>계속하려면 아래 버튼을 눌러 주세요.</p>',
+      [
+        {label:'모두 삭제',kind:'danger',onClick:function(){
+          try{ localStorage.removeItem(LS_KEY); }catch(e){}
+          location.reload();
+        }},
+        {label:'취소',kind:''}
+      ]);
+  });
+
+  // 설치 배너
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();
+    window.__installEvent=e;
+    $('#installBtn').style.display='block';
+  });
+  $('#installBtn').addEventListener('click',function(){
+    if(window.__installEvent){ window.__installEvent.prompt(); window.__installEvent=null; $('#installBtn').style.display='none'; }
+    else toast('브라우저 메뉴 → 홈 화면에 추가를 눌러 주세요');
+  });
+
+  // 기록 탭 삭제 버튼 위임은 위에서 처리
+}
+
+/* ---------------- 시계 ---------------- */
+var lastClock='';
+function tick(){
+  var d=new Date();
+  var t=timeKey(d);
+  if(t!==lastClock){
+    lastClock=t;
+    var c=$('#clock'); if(c) c.textContent=t;
+    var m=$('#miniClock'); if(m) m.textContent=t.slice(0,5);
+    var cd=$('#clockDate'); if(cd) cd.textContent=fmtDateKR(d);
+  }
+}
+setInterval(tick,250);
+
+/* ---------------- 초기화 ---------------- */
+function renderAll(){
+  renderScan();
+  renderLog();
+  renderAdmin();
+  var sc=$('#scriptCode'); if(sc) sc.value=scriptCode();
+  updateNfcUI();
+  renderPending();
+}
+
+function init(){
+  loadState();
+  logMonth=monthKey();
+  bind();
+  tick();
+  renderAll();
+  flushOutbox();
+  setInterval(function(){ if(state.outbox.length) flushOutbox(); },60000);
+  // 하루가 바뀌면 화면 갱신
+  setInterval(function(){ renderScan(); },60000);
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('sw.js')['catch'](function(){});
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded',init);
+if(document.readyState==='interactive'||document.readyState==='complete'){ setTimeout(function(){ if(!state) init(); },0); }
+
+})();
+</script>
+</body>
+</html>
