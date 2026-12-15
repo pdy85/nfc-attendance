@@ -1218,7 +1218,7 @@ function renderLog(){
       var emp=employeeById(id);
       var nm=emp? emp.name : ((rows.filter(function(z){return z.empId===id;})[0]||{}).name || '알 수 없음');
       trs+='<tr><td class="name">'+esc(nm)+'</td><td>'+ag.days+'</td><td>'+hShort(ag.ms)+'</td><td>'+
-        hShort(ag.regular)+'</td><td>'+(ag.overtime? hShort(ag.overtime):'-')+'</td><td>'+
+        (ag.regular? hShort(ag.regular):'-')+'</td><td>'+(ag.overtime? hShort(ag.overtime):'-')+'</td><td>'+
         (ag.holiday? hShort(ag.holiday):'-')+'</td><td>'+(ag.open? '<span class="tag late">'+ag.open+'</span>':'')+'</td></tr>';
     }
     tb.innerHTML=trs;
