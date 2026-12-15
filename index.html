@@ -164,6 +164,11 @@ table.tbl td.name{font-weight:800; white-space:normal;}
 .codebox .btn{position:absolute; right:8px; top:8px;}
 .gate{display:none;}
 .gate.show{display:block;}
+/* 관리자 잠금 */
+.lockbar{display:flex; align-items:center; gap:8px; justify-content:space-between; background:#fff; border:1.5px dashed #c7d5ea; border-radius:14px; padding:8px 10px 8px 14px; margin-top:12px; font-size:12.5px; font-weight:800; color:var(--navy);}
+.lockbar .btn{min-height:36px; font-size:12.5px; padding:0 12px; flex:0 0 auto;}
+.pinbox{border-top:1px solid #eef2f7; margin-top:12px; padding-top:12px;}
+.pinbox > span{font-size:12.5px; font-weight:800; color:var(--muted); display:block; margin-bottom:6px;}
 /* 근무 집계 (정규·잔업·특근) */
 .aggmain{background:linear-gradient(135deg,#1f3b73,#2c55a0 62%,#356bc4); color:#fff; border-radius:16px; padding:14px 12px; text-align:center; margin-top:12px; box-shadow:0 8px 20px rgba(31,59,115,.18);}
 .aggmain b{display:block; font-size:30px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.12;}
@@ -256,6 +261,11 @@ table.tbl.compact td.name{font-size:13px; font-weight:800;}
 
   <!-- ================= 기록·집계 ================= -->
   <section class="view" id="view-log">
+    <div class="lockbar">
+      <span>🔓 관리자 화면</span>
+      <button class="btn sm" id="lockLogBtn">🔒 잠그기</button>
+    </div>
+
     <div class="card">
       <h2>기간</h2>
       <label class="field"><span>월 선택</span><input type="month" id="logMonth"></label>
@@ -296,6 +306,11 @@ table.tbl.compact td.name{font-size:13px; font-weight:800;}
 
   <!-- ================= 직원·설정 ================= -->
   <section class="view" id="view-admin">
+    <div class="lockbar">
+      <span>🔓 관리자 화면</span>
+      <button class="btn sm" id="lockAdminBtn">🔒 잠그기</button>
+    </div>
+
     <div class="card">
       <h2>직원 명단 <span class="r" id="empCount"></span></h2>
       <div id="empList"><div class="empty">등록된 직원이 없습니다.</div></div>
@@ -316,6 +331,12 @@ table.tbl.compact td.name{font-size:13px; font-weight:800;}
         <button class="btn" id="setSound">효과음: 켜짐</button>
         <button class="btn" id="setVibe">진동: 켜짐</button>
         <button class="btn" id="setWake">화면 켜둠: 켜짐</button>
+      </div>
+      <div class="pinbox">
+        <span>관리자 비밀번호 변경 (4자리 이상)</span>
+        <input type="password" id="setPin" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="새 관리자 비밀번호">
+        <button class="btn primary block" id="savePinBtn" style="margin-top:8px">비밀번호 저장</button>
+        <p class="hint" style="margin:6px 0 0">기록·집계와 직원·설정 탭을 열 때 이 번호를 묻습니다. 출퇴근 찍기는 그대로 누구나 쓸 수 있습니다.</p>
       </div>
     </div>
 
@@ -400,6 +421,7 @@ var DEFAULTS={
     sound:true,
     vibrate:true,
     wake:true,
+    adminPin:'0000',
     webhook:'https://script.google.com/macros/s/AKfycbwKLH8Fo2xRbaMDUCLj0M2i_28JTRV1jFSgdIio0hv4UQTg0VBpM0PGdakSgYcCzTGPow/exec',
     sheetUrl:SHEET_URL
   },
@@ -589,6 +611,9 @@ function loadState(){
   }
   if(!state.settings.sheetUrl) state.settings.sheetUrl=SHEET_URL;
   if(!state.settings.workEnd) state.settings.workEnd='17:30';
+  // 관리자 비밀번호: 예전에 저장된 설정에 없으면 기본값 '0000' 으로 채움
+  if(state.settings.adminPin===undefined || state.settings.adminPin===null || state.settings.adminPin==='') state.settings.adminPin='0000';
+  state.settings.adminPin=String(state.settings.adminPin);
   // 설정 마이그레이션: 정규 근무 08:30~17:30 으로 기준 변경(이전 기기의 09:00 기본값만 바꿈)
   if(Number(state.settings.settingsRev||0)<2){
     if(!state.settings.workStart || String(state.settings.workStart)==='09:00') state.settings.workStart='08:30';
@@ -1447,19 +1472,106 @@ function scriptCode(){
   ].join('\n');
 }
 
-/* ---------------- 이벤트 연결 ---------------- */
-function bind(){
-  // 탭 전환
-  $$('.tabbar button').forEach(function(b){
-    b.addEventListener('click',function(){
-      var v=b.getAttribute('data-view');
-      $$('.tabbar button').forEach(function(x){ x.classList.toggle('active',x===b); });
-      $$('.view').forEach(function(s){ s.classList.toggle('active',s.id==='view-'+v); });
-      if(v==='log') renderLog();
-      if(v==='admin') renderAdmin();
-      window.scrollTo(0,0);
+/* ---------------- 탭 전환 · 관리자 비밀번호 잠금 ---------------- */
+var curView='scan';
+var adminUnlock=false;   // 잠금 해제 상태 (메모리에만 · 새로고침하면 다시 잠김)
+var pinTarget='log';
+
+/* 기록·집계, 직원·설정은 관리자만 열 수 있는 화면 */
+function isLockedView(v){ return v==='log' || v==='admin'; }
+
+function activateView(v){
+  curView=v;
+  $$('.tabbar button').forEach(function(x){ x.classList.toggle('active',x.getAttribute('data-view')===v); });
+  $$('.view').forEach(function(s){ s.classList.toggle('active',s.id==='view-'+v); });
+  if(v==='log') renderLog();
+  if(v==='admin') renderAdmin();
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+
+/* 탭을 누를 때: 잠긴 화면이면 비밀번호를 먼저 묻는다 */
+function goTab(v){
+  if(!v) return false;
+  if(isLockedView(v) && !adminUnlock){ openPinGate(v); return false; }
+  // 출퇴근 찍기로 돌아가면 다시 잠금 (공용 기기)
+  if(v==='scan') adminUnlock=false;
+  activateView(v);
+  return true;
+}
+
+function checkAdminPin(input){
+  var want=String((state && state.settings && state.settings.adminPin) || '0000');
+  return String(input==null?'':input).trim()===want;
+}
+
+function pinError(){
+  var e=$('#pinErr');
+  if(e){ e.textContent='비밀번호가 맞지 않습니다'; e.style.display='block'; }
+  toast('비밀번호가 맞지 않습니다');
+  var inp=$('#pinInput');
+  if(inp){ inp.value=''; if(inp.focus) inp.focus(); }
+}
+
+function submitPin(){
+  var el=$('#pinInput');
+  var v=el? String(el.value||'') : '';
+  if(!checkAdminPin(v)){ pinError(); return false; }
+  adminUnlock=true;
+  var target=pinTarget;
+  closeModal();
+  activateView(target);
+  toast('관리자를 확인했습니다');
+  return true;
+}
+
+function openPinGate(v){
+  pinTarget=isLockedView(v)? v : 'log';
+  var label=(pinTarget==='admin'?'직원·설정':'기록·집계');
+  var body=
+    '<p class="hint">'+esc(label)+' 화면은 관리자만 볼 수 있습니다.<br>관리자 비밀번호를 입력해 주세요.</p>'+
+    '<label class="field"><span>관리자 비밀번호</span>'+
+      '<input type="password" id="pinInput" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••">'+
+    '</label>'+
+    '<p class="hint" id="pinErr" style="display:none;color:#b91c1c;font-weight:800"></p>';
+  modal('🔒 관리자 비밀번호', body, [
+    {label:'확인',kind:'primary',onClick:function(){ return submitPin()? null : false; }},
+    {label:'취소',kind:''}
+  ],function(){
+    var inp=$('#pinInput');
+    if(!inp) return;
+    inp.value='';
+    if(inp.focus) inp.focus();
+    inp.addEventListener('keydown',function(ev){
+      if(ev && ev.key==='Enter'){ ev.preventDefault(); submitPin(); }
     });
   });
+}
+
+/* 바로 잠그기: 잠그고 출퇴근 찍기 화면으로 돌아간다 */
+function lockNow(){
+  adminUnlock=false;
+  closeModal();
+  activateView('scan');
+  toast('잠갔습니다');
+}
+
+/* 관리자 비밀번호 변경 (4자리 이상) */
+function setAdminPin(v){
+  var s=String(v==null?'':v).trim();
+  if(s.length<4) return false;
+  state.settings.adminPin=s;
+  save();
+  return true;
+}
+
+/* ---------------- 이벤트 연결 ---------------- */
+function bind(){
+  // 탭 전환 (잠긴 화면은 비밀번호 확인)
+  $$('.tabbar button').forEach(function(b){
+    b.addEventListener('click',function(){ goTab(b.getAttribute('data-view')); });
+  });
+  if($('#lockLogBtn')) $('#lockLogBtn').addEventListener('click',lockNow);
+  if($('#lockAdminBtn')) $('#lockAdminBtn').addEventListener('click',lockNow);
 
   // 스캔
   $('#scanBtn').addEventListener('click',function(){
@@ -1561,6 +1673,19 @@ function bind(){
   $('#setWake').addEventListener('click',function(){
     state.settings.wake=!state.settings.wake; save(); renderAdmin();
     if(!state.settings.wake) releaseWake(); else requestWake();
+  });
+  $('#savePinBtn').addEventListener('click',function(){
+    var el=$('#setPin');
+    if(!setAdminPin(el? el.value : '')){
+      toast('비밀번호는 4자리 이상으로 입력해 주세요');
+      if(el && el.focus) el.focus();
+      return;
+    }
+    if(el) el.value='';
+    toast('관리자 비밀번호를 저장했습니다');
+  });
+  $('#setPin').addEventListener('keydown',function(e){
+    if(e && e.key==='Enter'){ e.preventDefault(); $('#savePinBtn').click(); }
   });
 
   $('#webhookTest').addEventListener('click',function(){
@@ -1680,6 +1805,7 @@ function renderAll(){
 
 function init(){
   loadState();
+  adminUnlock=false;   // 새로 열었을 때는 항상 잠긴 상태로 시작
   logMonth=monthKey();
   bind();
   tick();
