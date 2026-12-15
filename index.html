@@ -1512,6 +1512,12 @@ function pinError(){
   if(inp){ inp.value=''; if(inp.focus) inp.focus(); }
 }
 
+/* 다시 입력하기 시작하면 안내 문구를 지움 */
+function clearPinNotice(){
+  var e=$('#pinErr');
+  if(e){ e.textContent=''; e.style.display='none'; }
+}
+
 function submitPin(){
   var el=$('#pinInput');
   var v=el? String(el.value||'') : '';
@@ -1544,6 +1550,8 @@ function openPinGate(v){
     inp.addEventListener('keydown',function(ev){
       if(ev && ev.key==='Enter'){ ev.preventDefault(); submitPin(); }
     });
+    // 다시 입력하기 시작하면 안내 문구를 지운다
+    inp.addEventListener('input',clearPinNotice);
   });
 }
 
