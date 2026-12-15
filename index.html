@@ -238,7 +238,7 @@ table.tbl.compact td.name{font-size:13px; font-weight:800;}
       <div id="recentList"><div class="empty">아직 기록이 없습니다.</div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="manualCard" style="display:none">
       <h2>수동 기록 (NFC 없이)</h2>
       <div id="quickGrid" class="row"></div>
       <details id="manualBox">
@@ -796,10 +796,10 @@ function updateNfcUI(){
   var btn=$('#scanBtn');
   if(!nfcSupported()){
     setPill('warn','이 브라우저는 NFC를 지원하지 않습니다');
-    btn.textContent='수동 기록을 사용하세요';
+    btn.textContent='안드로이드 크롬에서 실행하세요';
     btn.classList.add('stop');
     btn.disabled=true;
-    $('#scanHint').textContent='안드로이드 크롬(HTTPS)에서 NFC를 지원합니다. 아래 수동 기록으로도 사용할 수 있습니다.';
+    $('#scanHint').textContent='안드로이드 크롬(HTTPS)에서 NFC를 지원합니다.';
     var mb=$('#manualBox');
     if(mb) mb.open=true;
     return;
